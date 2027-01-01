@@ -42,12 +42,25 @@ Then open `http://localhost:8000`. There is no build step.
 |---|---|
 | `index.html` | Screens, menus and layout |
 | `progress.js` | Game name, coins, unlocks, missions, daily gift and challenge |
-| `extras.js` | Coins, jump ramps, speed pads, Rush gates and music |
-| `world.js`, `flight.js` | Driving and flying worlds |
+| `world.js` | Driving worlds: roads, hills, lakes, trees, city and sky |
+| `flight.js` | Flying worlds: land, sea, rings and cloud puffs |
 | `vehicles.js` | Cars and planes |
-| `net.js` | Playing with friends |
-| `game.js` | Physics, rivals, rules, camera, sound and controls |
+| `extras.js` | Coins, jump ramps, speed pads, Rush gates and music |
+| `net.js` | The connection to friends |
+| `graphics.js` | Settings, light, reflections and the final picture |
+| `effects.js` | Tyre marks, smoke, snow, rain and wing trails |
+| `physics.js` | How cars and planes move, rivals, traffic and crashes |
+| `camera.js` | The camera, and drawing the cars and planes |
+| `sound.js` | Engine, wind and crash sounds |
+| `hud.js` | What you see on the screen during a race |
+| `scoring.js` | Combos, boost and Rush mode |
+| `game.js` | Loads worlds, runs races, and the game loop |
+| `controls.js` | Keyboard, touch and gamepad |
+| `friends.js` | Racing with friends |
+| `menu.js` | Start screen and menus. Starts the game |
 | `img/` | Pictures used in the menu |
+
+**Want to know how it works?** [CODE-GUIDE.md](CODE-GUIDE.md) explains every feature with links to the exact lines.
 
 To rename the game, change `GAME_NAME` in `progress.js`, the `<title>` in `index.html` and the name in `manifest.json`.
 
