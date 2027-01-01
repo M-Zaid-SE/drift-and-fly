@@ -2,9 +2,9 @@
 'use strict';
 const FS = 5200, FC = 320, FCELL = FS / FC;
 const FLIGHTS = [
-  { theme: 'fly', kind: 'cliffs', name: 'Klippkusten', note: 'Sea cliffs and rock stacks', seed: 12, rock: 0x6b5a4c, top: 0x55592f, low: 0x8f7d62, sea: 0x04263a },
-  { theme: 'fly', kind: 'alps', name: 'Fjällen', note: 'Snow peaks and a frozen valley', seed: 31, rock: 0x4c4e57, top: 0xe6edf7, low: 0x2c3a2a, sea: 0x0a2f3e },
-  { theme: 'fly', kind: 'canyon', name: 'Kanjonen', note: 'Red desert canyon', seed: 55, rock: 0x8e3f20, top: 0xb9773f, low: 0xa8683a, sea: 0x17352f }
+  { theme: 'fly', kind: 'cliffs', name: 'Sea Cliffs', note: 'Fly over the waves', seed: 12, rock: 0x6b5a4c, top: 0x55592f, low: 0x8f7d62, sea: 0x04263a },
+  { theme: 'fly', kind: 'alps', name: 'Snow Peaks', note: 'Fly the valley', seed: 31, rock: 0x4c4e57, top: 0xe6edf7, low: 0x2c3a2a, sea: 0x0a2f3e },
+  { theme: 'fly', kind: 'canyon', name: 'Red Canyon', note: 'Fly the desert', seed: 55, rock: 0x8e3f20, top: 0xb9773f, low: 0xa8683a, sea: 0x17352f }
 ];
 class FlightWorld {
   constructor(index, assets) { this.index = index; this.def = FLIGHTS[index - STAGES.length]; this.theme = 'fly'; this.fly = true; this.assets = assets; this.group = new THREE.Group(); this.lakeY = 0; this.notes = []; this.boxes = []; this.path(); this.heights(); this.meshes(); }

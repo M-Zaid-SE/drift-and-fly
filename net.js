@@ -16,12 +16,12 @@ class ClaudeNet {
   peers() { return this.room ? this.room.peers().filter(p => p.kind === 'viewer' && p.presence && p.presence.v === 1).map(p => ({ id: p.peer, me: p.sameTab, data: p.presence })) : []; }
   close() { const o = {}; this.keys.forEach(k => o[k] = null); if (this.room) this.room.presence(o).catch(() => {}); this.off.forEach(f => f()); this.off = []; this.room = null; }
 }
-const PEER_LIB = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+const PEER_LIB = 'lib/peerjs.min.js';
 class PeerNet {
   constructor(code) { this.kind = 'peer'; this.code = code; this.data = {}; this.others = new Map(); this.conns = new Map(); this.id = Math.random().toString(36).slice(2, 12); }
   async open() {
     if (!window.Peer) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = PEER_LIB; s.onload = res; s.onerror = () => rej(new Error('library')); document.head.append(s); });
-    const opt = window.VR_PEER_OPTIONS || {}, hostId = 'vinterrally-' + this.code;
+    const opt = window.VR_PEER_OPTIONS || {}, hostId = 'driftfly-' + this.code;
     // the first person in a room becomes its hub; if the hub id is taken, join it
     const tryHost = () => new Promise((res, rej) => { const p = new Peer(hostId, opt); p.on('open', () => res(p)); p.on('error', e => { if (e.type === 'unavailable-id') { p.destroy(); res(null); } else rej(new Error(e.type)); }); setTimeout(() => rej(new Error('timeout')), 12000); });
     const hub = await tryHost(); this.hub = !!hub;

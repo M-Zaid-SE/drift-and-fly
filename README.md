@@ -1,14 +1,32 @@
-# Vinterrally
+# Drift & Fly
 
-A 3D rally and flying game for the browser. Race on snow, mud or city streets, or fly a ring course past sea cliffs, snow peaks and a desert canyon. Play alone or live with friends.
+A racing and flying game for phones and computers. Pick a ride, pick a world, press Play.
 
-## Play it from GitHub Pages
+**Play it:** https://m-zaid-se.github.io/drift-and-fly/
 
-1. Create a repository and upload every file in this folder to its top level.
-2. Open **Settings > Pages**, set the source to **Deploy from a branch**, and pick `main` and `/ (root)`.
-3. After a minute or two the game is at `https://YOUR-NAME.github.io/YOUR-REPO/`.
+On a phone, open the link and choose **Add to Home Screen** to get an icon like a normal app.
 
-There is no build step.
+## What's in it
+
+- **10 worlds:** snow, mud and city roads for cars, and sea cliffs, snow peaks and a red canyon for planes
+- **9 rides:** 5 cars and 4 planes. Six are free from the start; three are unlocked with coins
+- **3 ways to play:** Race against rivals, Rush against the clock, or Free roam
+- **Boost:** fill it by drifting, jumping, passing close, flying low and collecting coins
+- **Reasons to come back:** stars, missions, a daily gift and a daily challenge
+- **Friends:** tap Friends, send the invite link, and race live
+
+Coins are only earned by playing. There is nothing to buy with real money.
+
+## Controls
+
+| | Phone | Keyboard, car | Keyboard, plane |
+|---|---|---|---|
+| Steer | Left thumb | Left/right or A/D | Arrows or WASD |
+| Drift | Drift button | Space | |
+| Boost | Boost button | Shift | Space |
+| Brake or slow | Brake / Slow button | Down or S | Shift |
+
+C changes the camera, R puts you back on course, Esc pauses. Gamepads work too.
 
 ## Run it on your computer
 
@@ -16,37 +34,23 @@ There is no build step.
 python3 -m http.server 8000
 ```
 
-Then open `http://localhost:8000`.
-
-## Play with friends
-
-Tap **Play with friends**, then **Copy invite link**. Anyone who opens that link joins your room. The first person in is the host, picks the stage and starts the race. If the host leaves, the room closes.
-
-Players connect browser to browser with [PeerJS](https://peerjs.com), using its free public server to find each other. Some strict school or office networks block this. For a busier game, run your own PeerJS server and set `window.VR_PEER_OPTIONS = { host, port, path, secure: true }` before `net.js` loads.
-
-## Controls
-
-| | Car | Plane |
-|---|---|---|
-| Steer | Left/right arrows or A/D | Left/right arrows or A/D |
-| Up/W | Gas | Climb |
-| Down/S | Brake, reverse | Dive |
-| Space | Handbrake, drift | Boost |
-| Shift | | Slow down, turn tighter |
-
-C changes camera, R puts you back on course, Esc pauses. Phones get on-screen controls, and a gamepad works too.
+Then open `http://localhost:8000`. There is no build step.
 
 ## Files
 
 | File | What it does |
 |---|---|
-| `index.html` | Page, menus and HUD layout |
-| `world.js` | Driving stages, terrain, snow/mud/city materials, sky |
-| `flight.js` | Flying landscapes and ring courses |
+| `index.html` | Screens, menus and layout |
+| `progress.js` | Game name, coins, unlocks, missions, daily gift and challenge |
+| `extras.js` | Coins, jump ramps, speed pads, Rush gates and music |
+| `world.js`, `flight.js` | Driving and flying worlds |
 | `vehicles.js` | Cars and planes |
-| `net.js` | Live play |
-| `game.js` | Physics, rivals, rules, camera, sound, controls |
+| `net.js` | Playing with friends |
+| `game.js` | Physics, rivals, rules, camera, sound and controls |
+| `img/` | Pictures used in the menu |
 
-To add a driving stage, add an entry to `STAGES` in `world.js`: a theme, a name, a list of track points and a lake position.
+To rename the game, change `GAME_NAME` in `progress.js`, the `<title>` in `index.html` and the name in `manifest.json`.
 
-Uses [three.js](https://threejs.org) 0.160 and PeerJS 1.5.4 from a CDN. Everything else, including the textures, models and sounds, is generated in code.
+Friends connect browser to browser using the free public [PeerJS](https://peerjs.com) server. Some school and office networks block this.
+
+Uses [three.js](https://threejs.org) 0.160 (MIT), PeerJS 1.5.4 (MIT) and the Barlow fonts (SIL Open Font License), all included in this repository.

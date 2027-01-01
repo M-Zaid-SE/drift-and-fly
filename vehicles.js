@@ -1,15 +1,18 @@
 // Cars and planes, built from simple shapes. All designs are original.
 'use strict';
-const PAINTS = [0xe8420f, 0x1257c9, 0xf4c20d, 0xf1f2f0, 0x1d8a4c, 0xd11f45, 0x17191d, 0x12a5b8];
+const PAINTS = [0xe8420f, 0x1257c9, 0xf4c20d, 0xf1f2f0, 0x1d8a4c, 0xd11f45, 0x17191d, 0x12a5b8, 0xff6fa8, 0x7a3df0, 0xd9a520];
 const CARS = [
-  { name: 'Älg', note: 'All-round hatch', vmax: 54, acc: 15.5, grip: 1, roof: [[-1.88, .96], [-1.62, 1.40], [-1.36, 1.5], [.02, 1.5], [.86, .97]] },
-  { name: 'Varg', note: 'Quick coupe, loose tail', vmax: 59, acc: 16.5, grip: 0.92, roof: [[-1.7, .98], [-.95, 1.36], [-.6, 1.40], [-.1, 1.40], [.82, .96]] },
-  { name: 'Björn', note: 'Heavy wagon, sure grip', vmax: 50, acc: 14.5, grip: 1.1, roof: [[-1.98, .96], [-1.84, 1.44], [-1.7, 1.52], [.02, 1.52], [.84, .97]] }
+  { name: 'Moose', note: 'All-round hatch', vmax: 54, acc: 15.5, grip: 1, roof: [[-1.88, .96], [-1.62, 1.40], [-1.36, 1.5], [.02, 1.5], [.86, .97]] },
+  { name: 'Wolf', note: 'Quick coupe, loose tail', vmax: 59, acc: 16.5, grip: 0.92, roof: [[-1.7, .98], [-.95, 1.36], [-.6, 1.40], [-.1, 1.40], [.82, .96]] },
+  { name: 'Bear', note: 'Heavy wagon, sure grip', vmax: 50, acc: 14.5, grip: 1.1, roof: [[-1.98, .96], [-1.84, 1.44], [-1.7, 1.52], [.02, 1.52], [.84, .97]] },
+  { name: 'Bull', note: 'Monster truck, flies off ramps', vmax: 52, acc: 17, grip: 1.16, lift: 0.62, tyre: 1.75, roof: [[-.75, .98], [-.62, 1.46], [-.4, 1.54], [.25, 1.54], [.95, .97]] },
+  { name: 'Bolt', note: 'Low supercar, top speed', vmax: 65, acc: 18.5, grip: 1.02, squat: 0.84, roof: [[-1.75, 1.0], [-.9, 1.34], [-.45, 1.40], [.05, 1.38], [1.15, .93]] }
 ];
 const PLANES = [
-  { name: 'Falk', note: 'Fast jet', v: 112, turn: 0.92, boost: 1.45 },
-  { name: 'Svala', note: 'Nimble propeller racer', v: 88, turn: 1.25, boost: 1.4 },
-  { name: 'Trana', note: 'Slow, steady biplane', v: 66, turn: 1.55, boost: 1.35 }
+  { name: 'Falcon', note: 'Fast jet', v: 112, turn: 0.92, boost: 1.45 },
+  { name: 'Swallow', note: 'Nimble propeller racer', v: 88, turn: 1.25, boost: 1.4 },
+  { name: 'Crane', note: 'Slow, steady biplane', v: 66, turn: 1.55, boost: 1.35 },
+  { name: 'Arrow', note: 'Delta wing, fastest of all', v: 124, turn: 1.0, boost: 1.5 }
 ];
 const V = (() => {
   const dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 }), glass = new THREE.MeshStandardMaterial({ color: 0x0b1116, roughness: 0.06, metalness: 0.5 }), rim = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 });
@@ -43,8 +46,9 @@ const V = (() => {
     for (const s of [-1, 1]) { LP.push([box(0.36, 0.15, 0.1), [s * 0.6, 0.68, 2.03], 0xffffff]); if (race) LP.push([cyl(0.115, 0.1, 16).rotateX(Math.PI / 2), [s * 0.16, 0.81, 2.08], 0xffffff], [cyl(0.115, 0.1, 16).rotateX(Math.PI / 2), [s * 0.44, 0.80, 2.05], 0xffffff]); TP.push([box(0.4, 0.14, 0.06), [s * 0.58, 0.8, -2.07], 0xffffff]); }
     body.add(mesh(mergeParts(LP), head, false), mesh(mergeParts(TP), tail, false));
     if (race) { const nm = new THREE.MeshStandardMaterial({ map: numTex(num), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }); for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.CircleGeometry(0.27, 24), nm); m.position.set(s * 0.866, 0.71, 0.1); m.rotation.set(0, s * Math.PI / 2, 0); body.add(m); } const b = new THREE.Mesh(coneGeo, beamMat); b.position.set(0, 0.72, 2.1); b.renderOrder = 5; body.add(b); }
-    const wheels = []; for (const [x, z] of [[0.78, 1.28], [-0.78, 1.28], [0.78, -1.25], [-0.78, -1.25]]) { const st = new THREE.Group(), w = mesh(wheelGeo, rim); st.position.set(x, 0.35, z); st.add(w); g.add(st); wheels.push({ st, w }); }
-    const blob = new THREE.Mesh(blobGeo, blobMat); blob.position.y = 0.06; g.add(blob); return { g, body, wheels, head, tail, paint, blob, kind: 'car' };
+    const wheels = []; for (const [x, z] of [[0.78, 1.28], [-0.78, 1.28], [0.78, -1.25], [-0.78, -1.25]]) { const st = new THREE.Group(), w = mesh(wheelGeo, rim); const big = T.tyre || 1; st.position.set(x * (big > 1 ? 1.22 : 1), 0.35 * big, z); w.scale.set(big > 1 ? 1.5 : 1, big, big); st.add(w); g.add(st); wheels.push({ st, w }); }
+    const blob = new THREE.Mesh(blobGeo, blobMat); blob.position.y = 0.06; g.add(blob); if (T.squat) { body.scale.set(1.04, T.squat, 1.05); } if (T.lift) { const ax = mesh(mergeParts([[cyl(0.09, 1.9, 8).rotateZ(Math.PI / 2), [0, 0.6, 1.28], 0x2b2d31], [cyl(0.09, 1.9, 8).rotateZ(Math.PI / 2), [0, 0.6, -1.25], 0x2b2d31], [box(0.9, 0.16, 3.4), [0, 0.78, 0], 0x2b2d31]]), dark); g.add(ax); }
+    return { g, body, lift: T.lift || 0, wheels, head, tail, paint, blob, kind: 'car' };
   }
   const wing = (pts, t, y, s, col) => { const sh = shape(pts.map(p => [p[0] * s, p[1]])); return [new THREE.ExtrudeGeometry(sh, { depth: t, bevelEnabled: true, bevelThickness: t * 0.4, bevelSize: 0.04, bevelSegments: 2 }).rotateX(Math.PI / 2), [0, y, 0], col]; };
   const fin = (pts, t, x, col) => [new THREE.ExtrudeGeometry(shape(pts), { depth: t, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 }).translate(0, 0, -t / 2).rotateY(-Math.PI / 2), [x, 0, 0], col];
@@ -52,16 +56,16 @@ const V = (() => {
   const planeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.22, side: THREE.DoubleSide });
   function plane(type, color, num) {
     const g = new THREE.Group(), body = new THREE.Group(); g.add(body); const P = [], w = 0xf3f2ec, k = 0x17181b; let canopy, tips, prop = null, glowAt = null;
-    if (type === 0) { P.push(lathe([[0.02, 6.2], [0.16, 5.5], [0.42, 4.2], [0.66, 2.6], [0.78, 0.6], [0.80, -2], [0.66, -4.3], [0.62, -4.8]], color, 1, 1.05), [cyl(0.03, 1.3, 6).rotateX(Math.PI / 2), [0, 0, 6.6], k], [cyl(0.6, 0.9, 20, 0.7).rotateX(Math.PI / 2), [0, 0, -5.1], 0x2c2d30]);
-      for (const s of [-1, 1]) P.push(wing([[0.6, 1.6], [5.1, -1.7], [5.1, -2.7], [0.6, -2.9]], 0.12, 0.02, s, color), wing([[3.9, -0.83], [5.14, -1.72], [5.14, -2.72], [3.9, -2.77]], 0.14, 0.03, s, w), wing([[0.5, -3.5], [2.5, -4.7], [2.5, -5.3], [0.5, -5.1]], 0.1, 0.0, s, color), [box(0.5, 0.72, 3.4), [s * 0.82, -0.12, 0.5], color], [box(0.42, 0.6, 0.06), [s * 0.82, -0.12, 2.2], k]); P.push(fin([[-2.5, 0.6], [-4.5, 2.7], [-5.3, 2.7], [-5.0, 0.5]], 0.1, 0, color), fin([[-3.9, 2.07], [-4.5, 2.74], [-5.32, 2.74], [-5.22, 2.07]], 0.13, 0, w)); canopy = [0.44, 0.52, 1.5, 0.62, 2.2]; tips = 5.1; glowAt = [0, 0, -5.56, 0.5]; }
+    if (type === 0 || type === 3) { const dl = type === 3; P.push(lathe([[0.02, 6.2], [0.16, 5.5], [0.42, 4.2], [0.66, 2.6], [0.78, 0.6], [0.80, -2], [0.66, -4.3], [0.62, -4.8]], color, 1, 1.05), [cyl(0.03, 1.3, 6).rotateX(Math.PI / 2), [0, 0, 6.6], k], [cyl(0.6, 0.9, 20, 0.7).rotateX(Math.PI / 2), [0, 0, -5.1], 0x2c2d30]);
+      if (dl) { for (const s of [-1, 1]) P.push(wing([[0.4, 4.0], [1.5, 1.4], [4.9, -3.7], [4.9, -4.5], [0.4, -4.9]], 0.12, 0.02, s, color), wing([[3.5, -1.6], [4.94, -3.72], [4.94, -4.52], [3.5, -4.62]], 0.14, 0.03, s, w), [box(0.5, 0.66, 4.2), [s * 0.82, -0.14, -0.2], k], fin([[-2.7, 0.5], [-4.4, 2.5], [-5.2, 2.5], [-4.9, 0.4]], 0.1, s * 1.5, color), fin([[-3.8, 1.9], [-4.4, 2.54], [-5.22, 2.54], [-5.1, 1.9]], 0.13, s * 1.5, w)); } else { for (const s of [-1, 1]) P.push(wing([[0.6, 1.6], [5.1, -1.7], [5.1, -2.7], [0.6, -2.9]], 0.12, 0.02, s, color), wing([[3.9, -0.83], [5.14, -1.72], [5.14, -2.72], [3.9, -2.77]], 0.14, 0.03, s, w), wing([[0.5, -3.5], [2.5, -4.7], [2.5, -5.3], [0.5, -5.1]], 0.1, 0.0, s, color), [box(0.5, 0.72, 3.4), [s * 0.82, -0.12, 0.5], color], [box(0.42, 0.6, 0.06), [s * 0.82, -0.12, 2.2], k]); P.push(fin([[-2.5, 0.6], [-4.5, 2.7], [-5.3, 2.7], [-5.0, 0.5]], 0.1, 0, color), fin([[-3.9, 2.07], [-4.5, 2.74], [-5.32, 2.74], [-5.22, 2.07]], 0.13, 0, w)); } canopy = [0.44, 0.52, 1.5, 0.62, 2.2]; tips = type === 3 ? 4.9 : 5.1; glowAt = [0, 0, -5.56, 0.5]; }
     else { const bi = type === 2; P.push(lathe(bi ? [[0.5, 3.2], [0.78, 3.0], [0.82, 1.8], [0.72, 0], [0.45, -2.6], [0.14, -4.6]] : [[0.3, 4.0], [0.62, 3.4], [0.72, 2], [0.70, 0], [0.42, -2.8], [0.12, -4.8]], color, 1, 1.12), [new THREE.ConeGeometry(0.34, 0.8, 18).rotateX(Math.PI / 2), [0, 0, bi ? 3.5 : 4.3], w]);
       for (const s of [-1, 1]) { if (bi) { const q = [[0, 1.9], [4.5, 1.9], [4.8, 1.3], [4.7, 0.5], [0, 0.4]]; P.push(wing(q, 0.12, 1.55, s, color), wing(q.map(p => [p[0] * 0.92, p[1] - 0.5]), 0.12, -0.42, s, color), wing([[3.5, 1.92], [4.5, 1.92], [4.82, 1.3], [4.72, 0.48], [3.5, 0.44]], 0.14, 1.56, s, w)); for (const z of [0.6, 1.4]) P.push([cyl(0.04, 1.95, 6), [s * 3.2, 0.55, z], w], [cyl(0.03, 0.9, 6), [s * 0.5, 1.15, z], w]); } else P.push(wing([[0.4, 1.4], [4.5, 0.85], [4.7, 0.5], [4.6, -0.1], [0.4, -0.5]], 0.13, -0.28, s, color), wing([[3.3, 1.03], [4.5, 0.87], [4.73, 0.5], [4.63, -0.12], [3.3, -0.23]], 0.15, -0.27, s, w));
         P.push(wing([[0, -3.5], [1.6, -3.9], [1.6, -4.6], [0, -4.7]], 0.08, 0.1, s, color), [cyl(0.05, 1.0, 6), [s * 0.75, -1.1, 1.3], k, [0, 0, s * 0.35]], [cyl(0.28, 0.14, 14).rotateZ(Math.PI / 2), [s * 0.95, -1.5, 1.3], k]); } P.push(fin([[-3.2, 0.3], [-4.2, 1.6], [-4.9, 1.6], [-4.9, 0.1]], 0.08, 0, w)); canopy = [0.4, 0.48, 1.1, 0.72, 0.3]; tips = bi ? 4.7 : 4.6;
       prop = new THREE.Group(); prop.position.z = bi ? 3.35 : 4.1; const bl = mesh(mergeParts([[box(0.16, 2.9, 0.05), [0, 0, 0], k], [box(2.9, 0.16, 0.05), [0, 0, 0], k]]), planeMat); prop.add(bl); const disc = new THREE.Mesh(new THREE.CircleGeometry(1.48, 28), new THREE.MeshBasicMaterial({ color: 0xdfe6ee, transparent: true, opacity: 0.13, side: THREE.DoubleSide, depthWrite: false })); prop.add(disc); body.add(prop); }
     body.add(mesh(mergeParts(P), planeMat)); const c = mesh(new THREE.SphereGeometry(1, 20, 12), glass); c.scale.set(canopy[0], canopy[1], canopy[2]); c.position.set(0, canopy[3], canopy[4]); body.add(c);
-    const nm = new THREE.MeshStandardMaterial({ map: numTex(num), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }), q = new THREE.Mesh(new THREE.CircleGeometry(type === 0 ? 0.62 : 0.55, 24), nm); q.rotation.set(-Math.PI / 2, 0, Math.PI); q.position.set(2.7, type === 2 ? 1.64 : type ? -0.2 : 0.1, type === 0 ? -1.2 : type === 1 ? 0.35 : 1.1); body.add(q);
+    const nm = new THREE.MeshStandardMaterial({ map: numTex(num), transparent: true, roughness: 0.5, polygonOffset: true, polygonOffsetFactor: -2 }), q = new THREE.Mesh(new THREE.CircleGeometry(type % 3 === 0 ? 0.62 : 0.55, 24), nm); q.rotation.set(-Math.PI / 2, 0, Math.PI); q.position.set(2.7, type === 2 ? 1.64 : type ? -0.2 : 0.1, type % 3 === 0 ? -1.2 : type === 1 ? 0.35 : 1.1); body.add(q);
     let glow = null; if (glowAt) { glow = new THREE.Mesh(new THREE.ConeGeometry(0.46, 2.6, 16, 1, true).rotateX(-Math.PI / 2).translate(0, 0, -1.3), new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.25, 0.35), transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); glow.position.set(...glowAt.slice(0, 3)); body.add(glow); }
-    return { g, body, prop, glow, tips, tipZ: type === 0 ? -2.2 : 0.4, tipY: type === 2 ? 1.5 : 0, kind: 'plane', wheels: [] };
+    return { g, body, prop, glow, tips, tipZ: type === 3 ? -4.1 : type === 0 ? -2.2 : 0.4, tipY: type === 2 ? 1.5 : 0, kind: 'plane', wheels: [] };
   }
   const shared = new Set([wheelGeo, coneGeo, blobGeo]); const kill = m => { m.g.removeFromParent(); m.g.traverse(o => { if (o.geometry && !shared.has(o.geometry)) o.geometry.dispose(); if (o.material && ![dark, glass, rim, beamMat, blobMat, planeMat].includes(o.material)) { if (o.material.map) o.material.map.dispose(); o.material.dispose(); } }); };
   return { car, plane, kill, beamMat };

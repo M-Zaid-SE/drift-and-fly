@@ -1,0 +1,1 @@
+{ "name": "Drift & Fly", "short_name": "Drift & Fly", "start_url": "./", "display": "fullscreen", "orientation": "any", "background_color": "#16202b", "theme_color": "#16202b", "icons": [{ "src": "img/icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }] }

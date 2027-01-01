@@ -5,19 +5,19 @@
 const SIZE = 760, CELLS = 288, CELL = SIZE / CELLS, HALF_ROAD = 6, TRACK_WIN = 96;
 
 const STAGES = [
-  { theme: 'snow', name: 'Granskog', note: 'Forest, one lake crossing', amp: 15, seed: 7, lake: { x: 232, z: -130, r: 66 },
+  { theme: 'snow', name: 'Snow Forest', note: 'Trees and a frozen lake', amp: 15, seed: 7, lake: { x: 232, z: -130, r: 66 },
     pts: [[-60,-250],[40,-252],[130,-240],[215,-190],[238,-90],[160,-20],[172,80],[250,160],[190,250],[75,235],[20,150],[-50,92],[-130,140],[-170,240],[-262,200],[-252,80],[-180,0],[-232,-100],[-160,-200]] },
-  { theme: 'snow', name: 'Isbanan', note: 'Mostly glare ice', amp: 9, seed: 21, lake: { x: 10, z: 0, r: 165 },
+  { theme: 'snow', name: 'Ice Lake', note: 'Super slippery', amp: 9, seed: 21, lake: { x: 10, z: 0, r: 165 },
     pts: [[-60,-262],[30,-262],[130,-235],[225,-150],[180,-55],[80,-75],[20,5],[85,80],[205,60],[262,155],[165,250],[35,222],[-50,130],[-70,20],[-145,-40],[-235,20],[-275,-95],[-200,-215]] },
-  { theme: 'snow', name: 'Fjällryggen', note: 'Ridge road with hairpins', amp: 30, seed: 42, lake: { x: 95, z: 232, r: 52 },
+  { theme: 'snow', name: 'Snow Ridge', note: 'Hills and hairpins', amp: 30, seed: 42, lake: { x: 95, z: 232, r: 52 },
     pts: [[-130,-262],[-20,-262],[120,-252],[240,-210],[250,-110],[140,-100],[40,-150],[-60,-110],[-40,-20],[90,-10],[215,0],[262,95],[185,165],[65,105],[-45,120],[-30,215],[-130,262],[-242,210],[-195,100],[-130,20],[-235,-40],[-272,-160],[-215,-240]] },
-  { theme: 'mud', name: 'Lervägen', note: 'Ruts, puddles and a ford', amp: 15, seed: 63, lake: { x: 236, z: 52, r: 50 },
+  { theme: 'mud', name: 'Mud Trail', note: 'Puddles and a river', amp: 15, seed: 63, lake: { x: 236, z: 52, r: 50 },
     pts: [[-120,-255],[-10,-255],[110,-238],[172,-150],[90,-88],[95,0],[200,10],[265,100],[210,220],[90,240],[20,152],[-65,110],[-110,205],[-210,250],[-270,150],[-190,60],[-110,-10],[-160,-98],[-265,-130],[-235,-225]] },
-  { theme: 'mud', name: 'Grustaget', note: 'Steep quarry hairpins', amp: 27, seed: 88, lake: { x: 160, z: 72, r: 42 },
+  { theme: 'mud', name: 'Mud Quarry', note: 'Steep and twisty', amp: 27, seed: 88, lake: { x: 160, z: 72, r: 42 },
     pts: [[-100,-262],[60,-262],[200,-245],[265,-150],[180,-85],[60,-130],[-60,-150],[-125,-85],[-30,-40],[100,-25],[220,5],[268,120],[205,230],[105,175],[60,85],[-45,60],[-80,155],[-15,248],[-125,262],[-240,215],[-200,100],[-195,-5],[-268,-90],[-215,-225]] },
-  { theme: 'city', name: 'Centrum', note: 'Street circuit with traffic', amp: 0, seed: 5, lake: { x: 300, z: -50, r: 78 }, rad: 24,
+  { theme: 'city', name: 'Downtown', note: 'City streets, traffic', amp: 0, seed: 5, lake: { x: 300, z: -50, r: 78 }, rad: 24,
     corners: [[-250,-250],[60,-250],[60,-160],[250,-160],[250,60],[130,60],[130,200],[-30,200],[-30,60],[-130,60],[-130,210],[-250,210],[-250,-20],[-120,-20],[-120,-130],[-250,-130]] },
-  { theme: 'city', name: 'Strandvägen', note: 'Fast bends and a harbour bridge', amp: 0, seed: 17, lake: { x: 60, z: 30, r: 135 },
+  { theme: 'city', name: 'Harbour Road', note: 'Fast bends, traffic', amp: 0, seed: 17, lake: { x: 60, z: 30, r: 135 },
     pts: [[-60,-245],[80,-248],[210,-200],[252,-80],[238,60],[255,180],[150,250],[40,215],[35,110],[15,5],[-65,-65],[-150,10],[-140,140],[-235,215],[-278,60],[-252,-110],[-180,-220]] }
 ];
 // Turns a list of street corners into points with rounded bends.
