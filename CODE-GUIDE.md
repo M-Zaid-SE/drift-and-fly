@@ -4,7 +4,7 @@ This guide explains how the game is made and where each thing is in the code. Cl
 
 The links show the code as it was when this guide was written, so they always point to the right line. To change something, open the same file in the main folder and search for the name in the code.
 
-**Contents:** [What runs everything](#1-what-runs-everything) · [Crashes](#2-crashes) · [Moving around](#3-moving-around-the-map) · [Map size](#4-how-big-the-map-is) · [Landscapes](#5-how-the-landscapes-are-made) · [Clouds and sky](#6-clouds-sky-and-weather) · [Driving](#7-how-driving-works) · [Rivals](#8-rivals-and-traffic) · [Coins, ramps and boost](#9-coins-ramps-boost-and-points) · [Race and Rush](#10-race-rush-and-free-roam) · [Camera, sound and screen](#11-camera-sound-and-screen) · [Friends](#12-friends) · [Menus and saving](#13-menus-coins-and-saving) · [F1 tracks](#14-f1-tracks-and-laps) · [Water](#15-boats-submarines-and-water) · [Motorcycles and helicopters](#16-motorcycles-and-helicopters) · [Weapons](#17-weapons) · [Mud, snow and the river rally](#18-deep-mud-snow-and-the-river-rally) · [Things to try](#19-things-to-try-changing)
+**Contents:** [What runs everything](#1-what-runs-everything) · [Crashes](#2-crashes) · [Moving around](#3-moving-around-the-map) · [Map size](#4-how-big-the-map-is) · [Landscapes](#5-how-the-landscapes-are-made) · [Clouds and sky](#6-clouds-sky-and-weather) · [Driving](#7-how-driving-works) · [Rivals](#8-rivals-and-traffic) · [Coins, ramps and boost](#9-coins-ramps-boost-and-points) · [Race and Rush](#10-race-rush-and-free-roam) · [Camera, sound and screen](#11-camera-sound-and-screen) · [Friends](#12-friends) · [Menus and saving](#13-menus-coins-and-saving) · [F1 tracks](#14-f1-tracks-and-laps) · [Water](#15-boats-submarines-and-water) · [Motorcycles and helicopters](#16-motorcycles-and-helicopters) · [Weapons](#17-weapons) · [Mud, snow and the river rally](#18-deep-mud-snow-and-the-river-rally) · [The 100 levels](#19-the-100-levels) · [Things to try](#20-things-to-try-changing)
 
 ## 1. What runs everything
 
@@ -396,7 +396,26 @@ Also: when rivals shoot at you ([weapons.js line 714](https://github.com/M-Zaid-
 
 The rally boat is in [rides.js line 838](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/rides.js#L838). Its wake and spray are in `drawBoat`: [camera.js line 31](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/camera.js#L31).
 
-## 19. Things to try changing
+## 19. The 100 levels
+
+All levels are in one list: [levellist.js line 22](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levellist.js#L22). Each level is a few words that say what it needs. For example, `gates: 8` gives eight slalom gates, and `obs: 'block:5'` gives five barriers. The top of that file explains every word.
+
+| Step | What it does | Where |
+|---|---|---|
+| 1 | Start a level | [levels.js line 240](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L240) |
+| 2 | Work out how fast you can drive, for the length and the clock | [levels.js line 42](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L42) |
+| 3 | Place the obstacles, always with a way through | [levels.js line 70](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L70) |
+| 4 | Build each kind of obstacle | [obstacles.js line 284](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/obstacles.js#L284) and [obstacles.js line 485](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/obstacles.js#L485) |
+| 5 | Place gates, pit boxes, landing pads and speed traps | [marks.js line 72](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/marks.js#L72) |
+| 6 | Did you hit something? | [levels.js line 514](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L514) |
+| 7 | The clock, the rules and the finish | [levels.js line 548](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L548) |
+| 8 | What you must do, as text and numbers | [levels.js line 363](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L363) |
+| 9 | The three stars | [levels.js line 471](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L471) |
+| 10 | The level cards on the start screen | [levels.js line 811](https://github.com/M-Zaid-SE/drift-and-fly/blob/5e6d7799560cfd1873b7be452af42709a9a64ba6/levels.js#L811) |
+
+**To change a level,** change its line in `levellist.js`: another world (`s`), more obstacles (`obs`), or a longer course (`sec`).
+
+## 20. Things to try changing
 
 Change one number, save the file, and reload the page. You can always change it back.
 
