@@ -204,6 +204,8 @@ function style(dt, t) {
   const e = me, fly = world.fly, z = Z; if (!z || e.fin != null || t < 0) { txt($('live'), ''); return; }
   EXW.step(e, true, () => { z.r.coins++; z.nos = Math.min(1, z.nos + 0.02); z.pitch = z.pt > 0 ? Math.min(12, z.pitch + 1) : 0; z.pt = 1.1; snd.coin(z.pitch); }, () => { if (!(z.pad > 0)) { z.pad = 1; const k = 11; e.vx += Math.sin(e.yaw) * k; e.vz += Math.cos(e.yaw) * k; z.nos = Math.min(1, z.nos + 0.12); pop('Speed pad'); snd.whoosh(); e.shake = Math.max(e.shake, 0.25); } });
   z.pt -= dt; z.pad = (z.pad || 0) - dt; if (z.ct > 0 && (z.ct -= dt) <= 0) z.combo = 0; if (e.shake > 0.75 && !(z.hitT > 0)) { z.hitT = 1; if (z.combo > 1) pop('Combo lost'); z.combo = 0; z.ct = 0; z.drift = 0; } z.hitT -= dt;
+  // no headway for a few seconds means the player is wedged or lost: put them back on the road
+  if (!fly && e.thr) { if (e.prog > (z.far ?? -1e9) + 4 || (G.free && Math.abs(e.v) > 2)) { z.far = Math.max(z.far ?? -1e9, e.prog); z.stuck = 0; } else if ((z.stuck = (z.stuck || 0) + dt) > 3.5) { z.stuck = 0; z.far = e.prog - 4; rescue(e); pop('Back on track'); } }
   if (e.nos) { z.nos = Math.max(0, z.nos - dt * (fly ? 0.3 : 0.38)); z.r.boost += dt; } else z.nos = Math.min(1, z.nos + dt * (fly ? 0.035 : 0.015)); let live = '';
   if (!fly) {
     const sp = Math.hypot(e.vx, e.vz), sl = Math.abs(e.slip || 0);
