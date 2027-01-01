@@ -47,8 +47,8 @@ addEventListener('blur', () => {
   }
 });
 
-// Touch: x and y are the left thumb. a, b, c and d are the buttons gas (or plane boost), brake, drift and car boost.
-const touch = { x: 0, y: 0, a: 0, b: 0, c: 0, d: 0 };
+// Touch: x and y are the left thumb. The others are the buttons under the right thumb: 1 while you hold them.
+const touch = { x: 0, y: 0, gas: 0, brake: 0, drift: 0, boost: 0 };
 const steerPad = $('pad');
 let steerFinger = null;
 let steerStartX = 0;
@@ -94,10 +94,10 @@ for (const n of ['pointerup', 'pointercancel']) {
 }
 
 for (const [id, k] of [
-  ['tA', 'a'],
-  ['tB', 'b'],
-  ['tC', 'c'],
-  ['tD', 'd']
+  ['tGas', 'gas'],
+  ['tBrake', 'brake'],
+  ['tDrift', 'drift'],
+  ['tBoost', 'boost']
 ]) {
   const b = $(id);
   const s = v => {
@@ -117,19 +117,29 @@ for (const [id, k] of [
 
 addEventListener('contextmenu', e => e.preventDefault());
 
-// Shows the right buttons for a car or a plane.
+// WHERE EACH TOUCH BUTTON SITS. The buttons share a grid of two rows and two columns:
+//     [1, 1] top left      [1, 2] top right
+//     [2, 1] bottom left   [2, 2] bottom right, the easiest place for your thumb
+// A button that is not in the list is hidden. Two buttons must never have the same place.
+const BUTTON_PLACES = {
+  // Cars, when the gas is automatic.
+  drive: { tBoost: [1, 2], tBrake: [2, 1], tDrift: [2, 2] },
+  // Cars, when you chose the Gas button in Settings.
+  driveWithGas: { tDrift: [1, 1], tBoost: [1, 2], tBrake: [2, 1], tGas: [2, 2] },
+  fly: { tBrake: [2, 1], tBoost: [2, 2] }
+};
+
+// Shows the right buttons for what you are driving.
 function setTouchButtons() {
   $('touch').hidden = !isTouch;
   $('stick').className = world.fly ? '' : 'h';
-  $('tA').textContent = world.fly ? 'Boost' : 'Gas';
-  $('tA').classList.toggle('nf', world.fly);
-  $('tB').textContent = world.fly ? 'Slow' : 'Brake';
-  $('tC').hidden = $('tD').hidden = world.fly;
-  $('tA').hidden = !world.fly && !!settings.gas;
-  $('tC').style.cssText =
-    !world.fly && settings.gas
-      ? 'right:max(22px,env(safe-area-inset-right));bottom:calc(40px + env(safe-area-inset-bottom));width:92px;height:92px'
-      : '';
+  const places = BUTTON_PLACES[world.fly ? 'fly' : settings.gas ? 'drive' : 'driveWithGas'];
+  for (const id of ['tGas', 'tBrake', 'tDrift', 'tBoost']) {
+    const place = places[id];
+    $(id).hidden = !place;
+    $(id).style.gridArea = place ? place.join('/') : '';
+  }
+  $('tBrake').lastChild.textContent = world.fly ? 'Slow' : 'Brake';
 }
 
 // Runs every frame. Turns keys, touch and gamepad into steer, climb, gas, brake, drift and boost.
@@ -161,13 +171,13 @@ function readControls() {
       if (touch.y) {
         climb = -Math.sign(touch.y) * Math.pow(Math.abs(touch.y), 1.3);
       }
-      drift = drift || touch.a;
-      brake = brake || touch.b;
+      drift = drift || touch.boost;
+      brake = brake || touch.brake;
     } else {
-      brake = brake || touch.b;
-      drift = drift || touch.c;
-      boost = boost || touch.d;
-      gas = Math.max(gas, settings.gas ? (brake ? 0 : 1) : touch.a);
+      brake = brake || touch.brake;
+      drift = drift || touch.drift;
+      boost = boost || touch.boost;
+      gas = Math.max(gas, settings.gas ? (brake ? 0 : 1) : touch.gas);
     }
   }
   // Gamepad.

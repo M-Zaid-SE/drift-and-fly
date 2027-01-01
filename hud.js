@@ -148,7 +148,7 @@ function updateHud(dt, t) {
   setText($('purseN'), String(run.r.coins));
   $('nos').firstChild.style.transform = `scaleX(${run.nos})`;
   $('nos').className = (run.nos > 0.97 ? 'full ' : '') + (player.nos ? 'use' : '');
-  $(world.fly ? 'tA' : 'tD').style.setProperty('--f', Math.round(run.nos * 100) + '%');
+  $('tBoost').style.setProperty('--f', Math.round(run.nos * 100) + '%');
   $('combo').classList.toggle('on', run.combo > 1);
   if (run.combo > 1) {
     setText($('comboN'), 'x' + run.combo);

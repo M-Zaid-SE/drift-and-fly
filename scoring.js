@@ -327,7 +327,9 @@ const tips = {
           ? 'Slide your left thumb to fly through the white ring'
           : 'Use the arrow keys to fly through the white ring'
         : touch
-          ? 'Slide your left thumb to steer. The gas is automatic'
+          ? settings.gas
+            ? 'Slide your left thumb to steer. The gas is automatic'
+            : 'Hold Gas to drive. Slide your left thumb to steer'
           : 'Hold the up arrow to drive, left and right to steer';
       if (time > 7000) {
         settings.tut = 1;
