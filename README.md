@@ -8,13 +8,14 @@ On a phone, open the link and choose **Add to Home Screen** to get an icon like 
 
 ## What's in it
 
+- **100 levels:** 20 each for cars, motorcycles, F1, water and air. Every level copies an idea from the real sport, such as pit stops, track limits, knockout qualifying, the joker lap, air race gates, mountain rescue and submarine slaloms. The obstacles get harder as you go
 - **16 worlds:** snow, mud and city roads, a deep mud forest, two F1 tracks, a river rally through a mountain valley, a coral bay and an icy sea, and three places to fly
 - **27 rides:** 6 cars, 4 motorcycles, 3 F1 cars, 4 boats, 3 submarines, 4 planes and 3 helicopters. Most are free from the start; the best ones are unlocked with coins
 - **6 weapons:** a small missile is free. Mines, a machine gun, a homing missile, a triple rocket and a mega missile cost coins. Hit rivals to make them spin, and take the orange boxes to reload
 - **Real water:** waves, wakes and ripples that spread out, and a whole world below the surface
 - **Real mud and snow:** tyres press tracks with tread into the ground, puddles mirror the forest, and dirt and snow build up on your car
 - **1 to 10 laps**, with lap times
-- **3 ways to play:** Race against rivals, Rush against the clock, or Free roam
+- **4 ways to play:** Levels, Race against rivals, Rush against the clock, or Free roam
 - **Boost:** fill it by drifting, jumping, passing close, flying low and collecting coins
 - **Reasons to come back:** stars, missions, a daily gift and a daily challenge
 - **Friends:** tap Friends, send the invite link, and race live
@@ -69,6 +70,10 @@ Then open `http://localhost:8000`. There is no build step.
 | `hud.js` | What you see on the screen during a race |
 | `scoring.js` | Combos, boost, laps and Rush mode |
 | `weapons.js` | Missiles, mines, damage and item boxes |
+| `levellist.js` | The list of all 100 levels |
+| `levels.js` | Plays a level: places the obstacles, checks the rules, gives the stars |
+| `obstacles.js` | The obstacles: barriers, rolling logs, hammers, lasers, mines, balloons and more |
+| `marks.js` | Slalom gates, pit boxes, landing pads, speed traps and things to pick up |
 | `game.js` | Loads worlds, runs races, and the game loop |
 | `controls.js` | Keyboard, touch and gamepad |
 | `friends.js` | Racing with friends |

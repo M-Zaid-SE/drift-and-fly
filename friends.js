@@ -72,7 +72,7 @@ function myInfo() {
 async function joinRoom(code) {
   $('bMulti').disabled = true;
   $('bMultiT').textContent = 'Joining';
-  if (settings.m === 2) {
+  if (settings.m > 1) {
     settings.m = 0;
   }
   previewRide = null;

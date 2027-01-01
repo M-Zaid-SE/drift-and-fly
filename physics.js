@@ -171,6 +171,13 @@ function moveCar(car, input, dt) {
     grip *= 1.15;
     drag *= 0.3;
   }
+  if (car.slick > 0) {
+    // Oil or seaweed in a level: hardly any grip for a moment.
+    grip *= 0.3;
+  }
+  if (race.level && race.level.wet === 1) {
+    grip *= 0.84;
+  }
   if (car.kind === 'f1') {
     // F1 wings press the car down: the faster it goes, the better it holds the road. Off the road that is no help.
     grip *= surface.drag ? 0.6 : 1 + Math.min(0.35, Math.abs(car.v) / 260);
@@ -446,6 +453,10 @@ function checkRings(plane, through = 21, bullseye = 7) {
           }
         } else if (!race.free) {
           run.streak = 0;
+          if (race.level) {
+            // In a level the rings only show the way.
+            return;
+          }
           if (race.rush) {
             race.rush.left -= 3;
             showMessage('Missed ring, -3 s', 1.3);
@@ -483,6 +494,8 @@ function driveRivalCar(rival, dt) {
       wantedLane = t.lat > 0 ? -3.1 : 3.1;
     }
   }
+  // In a level they steer for the opening in the next row of obstacles.
+  const way = race.level && race.level.ways.find(w => w.at > rival.prog - 2);
   for (const o of drivers) {
     if (o !== rival && !o.free) {
       const metresAhead = (o.prog - rival.prog) * world.ds;
@@ -495,6 +508,9 @@ function driveRivalCar(rival, dt) {
         wantedLane = clamp((o.cl ?? 0) + (rival.sd ? 3 : -3) * wide, -4 * wide, 4 * wide);
       }
     }
+  }
+  if (way && (way.at - rival.prog) * world.ds < 30 + speed * 1.8) {
+    wantedLane = way.a;
   }
   rival.cl = rival.cl ?? rival.lane;
   rival.cl += clamp(wantedLane - rival.cl, -dt * 4, dt * 4);
@@ -515,7 +531,11 @@ function driveRivalCar(rival, dt) {
     );
   }
   rival.boost = catchUp;
-  const targetSpeed = world.vmax[(rival.idx + 2 + ((speed * 0.12) | 0)) % pointCount] * skill * catchUp;
+  let targetSpeed = world.vmax[(rival.idx + 2 + ((speed * 0.12) | 0)) % pointCount] * skill * catchUp;
+  if (race.level) {
+    // In a level every ride can win, also the free one: the rivals are never much faster than the slowest ride.
+    targetSpeed = Math.min(targetSpeed, race.level.rivalTop * (1 + rival.sk) * catchUp);
+  }
   const input = {
     st: clamp(-steerError * 2.6, -1, 1),
     gas: speed < targetSpeed || rival.v < 0 ? 1 : 0,

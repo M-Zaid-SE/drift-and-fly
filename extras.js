@@ -201,7 +201,8 @@ const CourseExtras = (() => {
             this.coin(
               (point + 7 + k * 2) % pointCount,
               sideOffset,
-              2.5 + Math.sin(((k + 0.7) / 6.2) * Math.PI) * 1.5
+              2.5 + Math.sin(((k + 0.7) / 6.2) * Math.PI) * 1.5,
+              true
             );
           }
           point += 30;
@@ -229,6 +230,9 @@ const CourseExtras = (() => {
       world.ground = (x, z) => {
         let height = plainGround(x, z);
         for (const ramp of ramps) {
+          if (ramp.off) {
+            continue;
+          }
           const dx = x - ramp.x;
           const dz = z - ramp.z;
           if (dx > 13 || dx < -13 || dz > 13 || dz < -13) {
@@ -253,9 +257,9 @@ const CourseExtras = (() => {
     }
 
     // Places one coin, up metres above the ground.
-    coin(m, lat, up) {
+    coin(m, lat, up, ramp) {
       const p = this.at(m, lat);
-      this.coins.push({ m, x: p[0], z: p[1], y: this.level(p[0], p[1]) + up });
+      this.coins.push({ m, x: p[0], z: p[1], y: this.level(p[0], p[1]) + up, ramp });
     }
 
     // Places one jump ramp.
@@ -272,7 +276,7 @@ const CourseExtras = (() => {
       g.position.set(p[0], y, p[1]);
       g.rotation.y = a;
       this.g.add(g);
-      this.ramps.push({ m, x: p[0], z: p[1], y, a, s: Math.sin(a), c: Math.cos(a) });
+      this.ramps.push({ mesh: g, m, x: p[0], z: p[1], y, a, s: Math.sin(a), c: Math.cos(a) });
     }
 
     // Places one speed pad.
@@ -412,6 +416,52 @@ const CourseExtras = (() => {
       }
       gate.position.set(w.px[point], this.level(w.px[point], w.pz[point]) - 0.3, w.pz[point]);
       gate.rotation.y = w.yaw[point];
+    }
+
+    // Many levels have no ramps, because the obstacles stand there.
+    showRamps(on) {
+      for (const ramp of this.ramps) {
+        ramp.off = !on;
+        ramp.mesh.visible = on;
+      }
+      for (const coin of this.coins) {
+        // The coins that hang above a ramp go with it.
+        if (coin.ramp) {
+          this.place(coin, on);
+        }
+      }
+    }
+
+    // Jumping levels get their own ramps, on the straightest parts. to = the last course point of the level.
+    levelRamps(n, to) {
+      this.showRamps(false);
+      this.own = this.ramps.length;
+      const M = this.w.M;
+      const bend = p => {
+        let sum = 0;
+        for (let i = -6; i < 24; i += 3) {
+          sum += Math.abs(this.w.k[(p + i + M) % M]);
+        }
+        return sum;
+      };
+      for (let i = 0; i < n; i++) {
+        const from = 50 + (i / n) * (to - 90);
+        let best = Math.round(from);
+        for (let p = best; p < from + ((to - 90) / n) * 0.6; p++) {
+          if (bend(p) < bend(best) - 0.002) {
+            best = p;
+          }
+        }
+        this.ramp(best % M, [-1.5, 1.5, 0][i % 3] * this.w.wide);
+      }
+    }
+
+    // Takes those ramps away again.
+    removeLevelRamps() {
+      if (this.own != null) {
+        this.ramps.splice(this.own).forEach(ramp => ramp.mesh.removeFromParent());
+        this.own = null;
+      }
     }
 
     // Brings back all coins for a new race.

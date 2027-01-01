@@ -3,7 +3,7 @@
 'use strict';
 
 // ---------- menus ----------
-const SHEETS = ['menu', 'pause', 'results', 'gfx', 'opt', 'gift', 'missions', 'daily', 'arms'];
+const SHEETS = ['menu', 'pause', 'results', 'gfx', 'opt', 'gift', 'missions', 'daily', 'arms', 'brief'];
 
 // Shows one screen and hides the others. show(null) hides them all, for racing.
 function show(id) {
@@ -161,7 +161,13 @@ function refreshPlayButton() {
         : `Unlock for ${num(q.c)}`
     );
   } else {
-    b.textContent = !net ? 'Play' : host ? 'Start race' : 'Waiting for host';
+    b.textContent = !net
+      ? settings.m === 3
+        ? `Level ${chosenLevel(groupOfKind(fitKind()).id)}`
+        : 'Play'
+      : host
+        ? 'Start race'
+        : 'Waiting for host';
   }
 }
 
@@ -323,7 +329,7 @@ function refreshMenu() {
   document.querySelectorAll('#modes [data-m]').forEach(b => {
     const m = +b.dataset.m;
     b.setAttribute('aria-pressed', settings.m === m);
-    b.hidden = !!net && m === 2;
+    b.hidden = !!net && m > 1;
     b.disabled = !canPick();
     b.onclick = () => changeSettings({ m });
   });
@@ -340,6 +346,13 @@ function refreshMenu() {
   // How many laps: minus, the number, plus.
   const lapAt = Math.max(0, LAP_CHOICES.indexOf(settings.l));
   $('laps').hidden = settings.m !== 0;
+  // In Levels mode the cards of the worlds make place for the cards of the levels.
+  const levelMode = settings.m === 3 && !net;
+  $('levelH').hidden = $('levels').hidden = !levelMode;
+  $('worldH').hidden = $('worlds').hidden = levelMode;
+  if (levelMode) {
+    refreshLevels(group);
+  }
   $('lapN').textContent = settings.l === 1 ? '1 lap' : settings.l + ' laps';
   $('lapLess').disabled = !canPick() || lapAt <= 0;
   $('lapMore').disabled = !canPick() || lapAt >= LAP_CHOICES.length - 1;
@@ -479,6 +492,7 @@ function toMenu() {
     saveFile.bank(run.r.coins);
   }
   race.pay = null;
+  clearLevel();
   race.state = net ? 'lobby' : 'menu';
   race.mine = false;
   race.mp = false;
@@ -664,6 +678,11 @@ $('bSolo').onclick = () => {
     }
     return;
   }
+  if (!net && settings.m === 3) {
+    const id = groupOfKind(fitKind()).id;
+    showBrief(id, chosenLevel(id));
+    return;
+  }
   net ? startFriendsRace() : startSolo();
 };
 
@@ -671,6 +690,8 @@ $('bMulti').onclick = () => {
   sound.start();
   joinRoom(roomCode());
 };
+
+$('bBriefGo').onclick = () => startLevel(...briefLevel);
 
 $('bOpt').onclick = () => show('opt');
 
@@ -715,6 +736,11 @@ $('bDayGo').onclick = () => {
 document.querySelectorAll('[data-home]').forEach(b => (b.onclick = () => show('menu')));
 
 $('rNext').onclick = () => {
+  if (race.level) {
+    const level = race.level;
+    level.lost ? toMenu() : startLevel(level.id, level.n);
+    return;
+  }
   const l = groupOfKind(fitKind()).worlds;
   const n = l[(l.indexOf(settings.s) + 1) % l.length];
   rememberWorld(n);
@@ -730,7 +756,7 @@ $('pResume').onclick = resume;
 $('pRestart').onclick = playAgain;
 $('pQuit').onclick = toMenu;
 $('rMenu').onclick = toMenu;
-$('rAgain').onclick = () => (race.mp ? toMenu() : playAgain());
+$('rAgain').onclick = () => (race.mp ? toMenu() : race.level ? playNextLevel() : playAgain());
 
 $('nick').oninput = e => {
   settings.nick = clean(e.target.value);

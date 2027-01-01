@@ -47,6 +47,7 @@ function makeProgress(io, today) {
       own: { car: [0, 1, 2], plane: [0, 1, 2], paint: [0, 1, 2, 3, 4, 5, 6, 7] },
       stars: {},
       rush: {},
+      levels: {},
       ms: [],
       next: 0,
       done: 0,
@@ -93,6 +94,8 @@ function makeProgress(io, today) {
       return true;
     },
     starTotal: () => Object.values(P.stars).reduce((a, b) => a + b, 0),
+    // The levels of one group. Each number holds three stars: 1 = made it, 2 = no hearts lost, 4 = gold.
+    levels: id => P.levels[id] || [],
     missions: () =>
       P.ms.map(m => ({
         text: MISSIONS[m.t][2].replace('#', m.goal),
@@ -158,6 +161,23 @@ function makeProgress(io, today) {
           lines.push(['New stars', out.newStars * 50]);
         }
       }
+      if (o.mode === 'level') {
+        const all = (P.levels[o.id] = P.levels[o.id] || []);
+        const old = all[o.n - 1] || 0;
+        const now = old | o.stars;
+        // 60 to 250 coins the first time, and 40 for each new star.
+        if (!old && now) {
+          lines.push(['First time', 50 + o.n * 10]);
+        }
+        const fresh = starsIn(now) - starsIn(old);
+        if (fresh) {
+          lines.push(['New stars', fresh * 40]);
+        }
+        for (let i = 0; i < o.n; i++) {
+          all[i] = all[i] || 0;
+        }
+        all[o.n - 1] = now;
+      }
       if (o.mode === 'rush') {
         if (r.cp) {
           lines.push(['Checkpoints', r.cp * 12]);
@@ -212,6 +232,9 @@ function makeProgress(io, today) {
     }
   };
 }
+
+// How many of the three stars are in this number.
+const starsIn = mask => (mask & 1) + ((mask >> 1) & 1) + ((mask >> 2) & 1);
 
 const localDay = () => {
   const d = new Date();

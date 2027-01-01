@@ -72,7 +72,7 @@ function drawMapPicture() {
 
 const lapCount = () => race.go.l;
 // How far you must go to finish: laps times the points in one lap.
-const finishPoint = () => lapCount() * world.M;
+const finishPoint = () => (race.level ? race.level.endPoint : lapCount() * world.M);
 
 // Everyone in order, leader first.
 const raceOrder = () =>
@@ -84,6 +84,9 @@ let hudWait = 0;
 
 // The line under the speed: the lap, the ring, the height or the depth, and the time.
 function statusLine(t) {
+  if (race.level) {
+    return levelStatus(race.level);
+  }
   if (race.rush) {
     return `${race.rush.score.toLocaleString('en')} m · gate ${race.rush.k + 1}`;
   }
@@ -128,7 +131,10 @@ function updateHud(dt, t) {
   hudWait = 0.08;
   const o = raceOrder();
   const p = o.indexOf(player) + 1;
-  if (race.rush) {
+  if (race.level && race.level.clock) {
+    setText(placeNumber, 'Lv ' + race.level.n);
+    setText(placeTotal, '');
+  } else if (race.rush) {
     setText(placeNumber, 'Rush');
     setText(placeTotal, '');
   } else if (race.free) {
@@ -150,10 +156,25 @@ function updateHud(dt, t) {
     mapPen.strokeStyle = e === player ? '#fff' : '#111';
     mapPen.stroke();
   }
-  $('hud').classList.toggle('rush', !!race.rush);
-  if (race.rush) {
-    setText($('clockT'), race.rush.left.toFixed(1));
-    $('clockT').classList.toggle('low', race.rush.left < 5);
+  const mark = race.level && Marks.next();
+  if (mark) {
+    // The next thing you must do.
+    mapPen.beginPath();
+    mapPen.arc(150 + mark.x * mapPicture.k, 150 + mark.z * mapPicture.k, 9, 0, TAU);
+    mapPen.fillStyle = '#35d98a';
+    mapPen.fill();
+    mapPen.stroke();
+  }
+  const clock = race.rush || (race.level && (race.level.clock || race.level.knock) ? race.level : null);
+  const left =
+    race.level && race.level.knock
+      ? Math.max(0, race.level.nextOut - Math.max(0, t) / 1000)
+      : clock && clock.left;
+  $('hud').classList.toggle('rush', !!clock);
+  $('hud').classList.toggle('lvl', !!race.level);
+  if (clock) {
+    setText($('clockT'), left.toFixed(1));
+    $('clockT').classList.toggle('low', left < 5);
   }
   setText($('purseN'), String(run.r.coins));
   $('nos').firstChild.style.transform = `scaleX(${run.nos})`;
@@ -182,7 +203,7 @@ function updateHud(dt, t) {
       }
     }
   }
-  $('note').classList.toggle('on', !!nn && t > 0);
+  $('note').classList.toggle('on', !!nn && t > 0 && messageTime <= 0);
   if (nn) {
     const s = nn.left ? -1 : 1;
     const b = clamp((7 - nn.grade) / 5, 0.15, 1) * 15;
@@ -194,14 +215,14 @@ function updateHud(dt, t) {
     );
     setText($('noteT'), nn.hair ? 'Hairpin' : (nn.left ? 'Left ' : 'Right ') + nn.grade);
   }
-  if (!player.free && !race.free && player.off > 30 * world.wide) {
+  if (!player.free && !race.free && !race.level && player.off > 30 * world.wide) {
     showMessage(isTouch ? 'Off course! Tap ↺ to return' : 'Off course. Press R to return', 0.3);
   }
   if (player.free) {
     // The next ring is white. On the last lap, rings that you have passed disappear.
     const ringCount = world.rings.length;
     const next = player.ring % ringCount;
-    const moreLaps = race.free || race.rush || player.ring < ringCount * (lapCount() - 1);
+    const moreLaps = race.free || race.rush || race.level || player.ring < ringCount * (lapCount() - 1);
     world.ringMesh.forEach((m, i) => {
       m.material = i === next ? world.nextMat : world.ringMat;
       m.visible = moreLaps || i >= next;

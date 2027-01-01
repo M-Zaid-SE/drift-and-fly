@@ -253,7 +253,12 @@ function updateScoring(dt, t) {
 
 // A NEW LAP: shows your lap time, and says so when it is your fastest or when the last lap begins.
 function checkLap(t) {
-  if (race.free || race.rush || player.prog < (player.lap + 1) * world.M) {
+  if (
+    race.free ||
+    race.rush ||
+    (race.level && !race.level.laps) ||
+    player.prog < (player.lap + 1) * world.M
+  ) {
     return;
   }
   player.lap++;
@@ -340,7 +345,7 @@ const tips = {
   t: 0,
   step(dt, time) {
     const el = $('tip');
-    if (settings.tut > (weaponsOn() ? 3 : 2) || !player || player.fin != null || time < 400) {
+    if ((race.level && race.level.n > 2) || settings.tut > (weaponsOn() ? 3 : 2) || !player || player.fin != null || time < 400) {
       el.classList.remove('on');
       return;
     }

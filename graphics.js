@@ -35,7 +35,8 @@ const settings = Object.assign(
     s: 0, // world (its place in the WORLDS list)
     kind: '', // what you drive: car, bike, f1, boat, sub, plane or heli
     t: 1, // time of day: 0 day, 1 evening, 2 night
-    m: 0, // mode: 0 race, 1 free roam, 2 Rush
+    m: 3, // mode: 0 race, 1 free roam, 2 Rush, 3 levels
+    lv: {}, // the level you chose in each group
     l: 1, // laps
     a: 5, // number of rivals
     d: 0, // difficulty: 0 easy, 1 medium, 2 hard

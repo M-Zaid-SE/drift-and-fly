@@ -136,6 +136,7 @@ function addBots(go, from) {
 
 // STARTS A RACE. go says which world, mode, laps and rivals. startTime is when the countdown reaches 0.
 async function startRace(go, startTime) {
+  clearLevel();
   await loadWorld(go.s, go.t);
   removeAllDrivers();
   if (run && !race.pay && (race.state === 'race' || race.state === 'paused')) {
@@ -153,6 +154,7 @@ async function startRace(go, startTime) {
     go,
     free: go.m === 1,
     rush: null,
+    level: null,
     t0: startTime,
     laps: [],
     lapStart: 0,
@@ -208,7 +210,7 @@ async function startRace(go, startTime) {
     });
   }
   // City: add the traffic.
-  if (world.theme === 'city') {
+  if (world.theme === 'city' && !go.level) {
     const r = seededRandom(9);
     const n = isTouch ? 8 : 12;
     for (let i = 0; i < n; i++) {
@@ -228,6 +230,9 @@ async function startRace(go, startTime) {
       traffic.push(q);
     }
     moveTraffic(0);
+  }
+  if (go.level) {
+    prepareLevel(go.level);
   }
   bestT = store.get(bestKey(), null);
   show(null);
@@ -260,7 +265,12 @@ const startSolo = () =>
     performance.now() + 3600
   );
 
-const playAgain = () => (race.go && race.go.daily ? startDaily() : startSolo());
+const playAgain = () =>
+  race.go && race.go.level
+    ? startLevel(...race.go.level)
+    : race.go && race.go.daily
+      ? startDaily()
+      : startSolo();
 
 // Today's challenge uses a different kind of ride from day to day.
 const dailyKind = d => {
@@ -304,7 +314,7 @@ function finishRace(time) {
   player.fin = time + race.pen;
   race.over = true;
   sound.beep(660, 0.5);
-  race.pb = !race.rush && (!bestT || player.fin < bestT);
+  race.pb = !race.rush && !race.level && (!bestT || player.fin < bestT);
   if (race.pb) {
     store.set(bestKey(), player.fin);
   }
@@ -338,6 +348,22 @@ const missionRow = m => {
   return li;
 };
 
+// The lines that show where your coins came from.
+const payRows = y =>
+  [...y.lines.filter(l => l[1]), ['Total', y.total]].map((l, i, a) => {
+    const d = document.createElement('div');
+    const x = document.createElement('span');
+    const n = document.createElement('span');
+    x.textContent = l[0];
+    n.innerHTML = '<span class="coin"></span>';
+    n.append('+' + num(l[1]));
+    d.append(x, n);
+    if (i === a.length - 1) {
+      d.className = 'sum';
+    }
+    return d;
+  });
+
 // Counts your coins and shows where they came from.
 function payCoins(p, field) {
   if (race.pay || !run) {
@@ -356,21 +382,7 @@ function payCoins(p, field) {
     daily: !!race.go.daily
   });
   const y = race.pay;
-  $('pay').replaceChildren(
-    ...[...y.lines.filter(l => l[1]), ['Total', y.total]].map((l, i, a) => {
-      const d = document.createElement('div');
-      const x = document.createElement('span');
-      const n = document.createElement('span');
-      x.textContent = l[0];
-      n.innerHTML = '<span class="coin"></span>';
-      n.append('+' + num(l[1]));
-      d.append(x, n);
-      if (i === a.length - 1) {
-        d.className = 'sum';
-      }
-      return d;
-    })
-  );
+  $('pay').replaceChildren(...payRows(y));
   $('resS').hidden = !!race.rush;
   $('resS').innerHTML = [0, 1, 2].map(i => star(i < y.stars)).join('');
   [...$('resS').children].forEach((c, i) => (c.style.animationDelay = i * 0.18 + 's'));
@@ -392,11 +404,20 @@ function payCoins(p, field) {
       rows.unshift(r);
     }
   }
+  $('resM').className = 'ms';
   $('resM').replaceChildren(...rows.map(r => (r.nodeType ? r : missionRow(r))));
 }
 
 // Fills in the results screen.
 function showResults() {
+  for (const id of ['rNext', 'rMenu']) {
+    $(id).classList.remove('wide');
+  }
+  if (race.level) {
+    showLevelResults();
+    return;
+  }
+  $('rNext').textContent = 'Next world';
   const o = raceOrder();
   const p = o.indexOf(player) + 1;
   payCoins(p, o.length);
@@ -550,10 +571,15 @@ function updateGame(dt) {
         }
       }
       checkCarCrashes();
+      checkObstacles(time - (smallSteps - 1 - k) * smallDt * 1000);
     }
     // THE FINISH LINE.
     if (!race.free && !race.rush && time > 0) {
       for (const driver of drivers) {
+        // In a level, updateLevel looks for your finish.
+        if (race.level && driver === player) {
+          continue;
+        }
         if (driver.fin == null && driver.own && driver.prog >= finishPoint()) {
           driver === player ? finishRace(time) : (driver.fin = time);
         }
@@ -587,6 +613,7 @@ function updateGame(dt) {
   moveCamera(dt);
   if (live) {
     updateWeapons(dt, time);
+    updateLevel(dt, time);
   }
   updateWater(dt);
   movePuffs(dt);
@@ -632,7 +659,9 @@ function updateGame(dt) {
   }
   flakeValues.uCam.value.copy(camera.position);
   // Weather: 0 = snow, 1 = rain, -1 = none.
-  const w = { snow: 0, mud: 1, ice: 0 }[world.water ? world.def.kind : world.theme] ?? -1;
+  const worldWeather = { snow: 0, mud: 1, ice: 0 }[world.water ? world.def.kind : world.theme] ?? -1;
+  // Some levels bring their own weather: 1 = rain, 2 = snow.
+  const w = race.level && race.level.wet ? { 1: 1, 2: 0 }[race.level.wet] : worldWeather;
   snowfall.visible = !!effects.parts.value && w >= 0 && !underWater;
   flakeValues.uRain.value = Math.max(0, w);
   litColor(w === 1 ? [0.75, 0.8, 0.85] : [1, 1, 1]);
