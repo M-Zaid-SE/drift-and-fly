@@ -4,7 +4,7 @@ This guide explains how the game is made and where each thing is in the code. Cl
 
 The links show the code as it was when this guide was written, so they always point to the right line. To change something, open the same file in the main folder and search for the name in the code.
 
-**Contents:** [What runs everything](#1-what-runs-everything) · [Crashes](#2-crashes) · [Moving around](#3-moving-around-the-map) · [Map size](#4-how-big-the-map-is) · [Landscapes](#5-how-the-landscapes-are-made) · [Clouds and sky](#6-clouds-sky-and-weather) · [Driving](#7-how-driving-works) · [Rivals](#8-rivals-and-traffic) · [Coins, ramps and boost](#9-coins-ramps-boost-and-points) · [Race and Rush](#10-race-rush-and-free-roam) · [Camera, sound and screen](#11-camera-sound-and-screen) · [Friends](#12-friends) · [Menus and saving](#13-menus-coins-and-saving) · [F1 tracks](#14-f1-tracks-and-laps) · [Water](#15-boats-submarines-and-water) · [Motorcycles and helicopters](#16-motorcycles-and-helicopters) · [Weapons](#17-weapons) · [Things to try](#18-things-to-try-changing)
+**Contents:** [What runs everything](#1-what-runs-everything) · [Crashes](#2-crashes) · [Moving around](#3-moving-around-the-map) · [Map size](#4-how-big-the-map-is) · [Landscapes](#5-how-the-landscapes-are-made) · [Clouds and sky](#6-clouds-sky-and-weather) · [Driving](#7-how-driving-works) · [Rivals](#8-rivals-and-traffic) · [Coins, ramps and boost](#9-coins-ramps-boost-and-points) · [Race and Rush](#10-race-rush-and-free-roam) · [Camera, sound and screen](#11-camera-sound-and-screen) · [Friends](#12-friends) · [Menus and saving](#13-menus-coins-and-saving) · [F1 tracks](#14-f1-tracks-and-laps) · [Water](#15-boats-submarines-and-water) · [Motorcycles and helicopters](#16-motorcycles-and-helicopters) · [Weapons](#17-weapons) · [Mud, snow and the river rally](#18-deep-mud-snow-and-the-river-rally) · [Things to try](#19-things-to-try-changing)
 
 ## 1. What runs everything
 
@@ -45,7 +45,9 @@ The 3D drawing itself is done by [three.js](https://threejs.org), a free library
 | `flight.js` | Flying worlds and cloud puffs |
 | `vehicles.js` | Cars and planes |
 | `rides.js` | Motorcycles, F1 cars, boats, submarines, helicopters |
+| `offroad.js` | The boxy off-roader |
 | `water.js` | The water worlds and their waves |
+| `river.js` | The river rally: valley, villages, bridges, trees |
 | `extras.js` | Coins, ramps, speed pads, Rush gates, music |
 | `net.js` | The connection to friends |
 | `graphics.js` | Settings, light, reflections, final picture |
@@ -367,7 +369,34 @@ All six weapons are in one list, `WEAPONS`: [weapons.js line 13](https://github.
 
 Also: when rivals shoot at you ([weapons.js line 714](https://github.com/M-Zaid-SE/drift-and-fly/blob/b0f32d4eb06a37731cb9b39e99ef599d77476f2e/weapons.js#L714)), the item boxes on the road ([weapons.js line 861](https://github.com/M-Zaid-SE/drift-and-fly/blob/b0f32d4eb06a37731cb9b39e99ef599d77476f2e/weapons.js#L861)), and telling friends about a shot ([weapons.js line 955](https://github.com/M-Zaid-SE/drift-and-fly/blob/b0f32d4eb06a37731cb9b39e99ef599d77476f2e/weapons.js#L955)). The prices are in [progress.js line 9](https://github.com/M-Zaid-SE/drift-and-fly/blob/b0f32d4eb06a37731cb9b39e99ef599d77476f2e/progress.js#L9).
 
-## 18. Things to try changing
+## 18. Deep mud, snow and the river rally
+
+**Why the mud looks real.** No single trick does it. Many small ones work together:
+
+| What you see | Where |
+|---|---|
+| The Deep Mud world | [world.js line 177](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/world.js#L177) |
+| Two deep ruts along the whole road | [world.js line 438](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/world.js#L438) |
+| Puddles that mirror the forest | [graphics.js line 348](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/graphics.js#L348) |
+| Tyre marks with a tread pattern | [effects.js line 5](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/effects.js#L5) |
+| Lumps of mud that fly from the wheels | [effects.js line 282](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/effects.js#L282) |
+| Dirt and snow that build up on the car | [camera.js line 458](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/camera.js#L458) |
+| Springs that move with the bumps | [camera.js line 431](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/camera.js#L431) |
+| The off-roader itself | [offroad.js line 69](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/offroad.js#L69) |
+
+**The river rally** is a water world with another shape, so it uses the same water, waves and boats as the sea. `RiverWorld` only changes the land:
+
+| Step | What it does | Where |
+|---|---|---|
+| 1 | The points that the river runs through | [water.js line 52](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/water.js#L52) |
+| 2 | Dig the river, then make flat banks and steep hills | [river.js line 31](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/river.js#L31) |
+| 3 | Place villages, jetties, trees and rocks | [river.js line 78](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/river.js#L78) |
+| 4 | Draw them, with bridges and mountains | [river.js line 225](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/river.js#L225) |
+| 5 | The shapes of houses, trees and bridges | [river.js line 340](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/river.js#L340) |
+
+The rally boat is in [rides.js line 838](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/rides.js#L838). Its wake and spray are in `drawBoat`: [camera.js line 31](https://github.com/M-Zaid-SE/drift-and-fly/blob/90ff2fcfd910baad1ab41ac4306224282410ded2/camera.js#L31).
+
+## 19. Things to try changing
 
 Change one number, save the file, and reload the page. You can always change it back.
 
