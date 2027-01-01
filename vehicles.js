@@ -50,6 +50,7 @@ const CARS = [
     vmax: 52,
     acc: 17,
     grip: 1.16,
+    mud: 1,
     lift: 0.62,
     tyre: 1.75,
     // prettier-ignore
@@ -68,6 +69,16 @@ const CARS = [
     roof: [
       [-1.75, 1.0], [-0.9, 1.34], [-0.45, 1.4], [0.05, 1.38], [1.15, 0.93]
     ]
+  },
+  {
+    // The boxy off-roader. Its model is in offroad.js. mud = it hardly slows down in deep mud.
+    name: 'Baron',
+    note: 'Boxy luxury 4x4, king of mud',
+    vmax: 51,
+    acc: 16,
+    grip: 1.08,
+    mud: 1,
+    style: 'offroad'
   }
 ];
 
@@ -143,29 +154,49 @@ const Vehicles = (() => {
     return taper(ext(s, 1.74, 0.07), 0.6, 0.16);
   })();
   const civLower = lower;
-  const paintMat = (color, race) => {
-    const m = new THREE.MeshStandardMaterial({ color, roughness: 0.28, metalness: 0.25 });
-    const u = {
+  // Car paint: a colour with a clear shiny layer on top, and dirt that covers it from below.
+  // shared = use the dirt values of another material, so that both get dirty together.
+  const paintMat = (color, race, shared) => {
+    const m = new THREE.MeshPhysicalMaterial({
+      color,
+      roughness: 0.38,
+      metalness: 0.3,
+      clearcoat: 1,
+      clearcoatRoughness: 0.06
+    });
+    const u = shared || {
       cB: { value: new THREE.Color(race && color === 0xf1f2f0 ? 0xe8420f : 0xf3f3ef) },
       uDirt: { value: race ? 1 : 0 },
       cD: { value: new THREE.Color(0xe6ecf5) },
+      uSnow: { value: 0 },
       uRace: { value: race ? 1 : 0 }
     };
     m.userData = u;
     m.onBeforeCompile = s => {
       Object.assign(s.uniforms, u, { tNoise: shaderValues.tNoise });
       s.vertexShader = s.vertexShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vL;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;');
+        .replace('#include <common>', '#include <common>\nvarying vec3 vL;varying float vUp;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\nvL=position;vUp=normal.y;');
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec3 vL;uniform vec3 cB,cD;uniform float uDirt,uRace;uniform sampler2D tNoise;'
+          '#include <common>\nvarying vec3 vL;varying float vUp;uniform vec3 cB,cD;uniform float uDirt,uRace,uSnow;uniform sampler2D tNoise;'
         )
         .replace(
-          '#include <map_fragment>',
-          `float q=vL.z-vL.y*.9; float st=max(step(-2.15,q)*step(q,-1.72),step(-1.6,q)*step(q,-1.48)); st=max(st,step(.16,abs(vL.x))*step(abs(vL.x),.34)*step(.7,vL.y)*step(.85,vL.z)); st=max(st,step(.16,abs(vL.x))*step(abs(vL.x),.34)*step(1.38,vL.y)); st=max(st,step(vL.y,.47)); diffuseColor.rgb=mix(diffuseColor.rgb,cB,st*uRace);
-      float nz=texture2D(tNoise,vec2(vL.z*.6+vL.x*.3,vL.y*.8)).r; float dirt=uDirt*smoothstep(.95,.3,vL.y+(.5-nz)*1.5+step(vL.z,-1.9)*-.25); diffuseColor.rgb=mix(diffuseColor.rgb,cD,dirt*.8);`
+          '#include <color_fragment>',
+          `#include <color_fragment>
+      float q=vL.z-vL.y*.9; float st=max(step(-2.15,q)*step(q,-1.72),step(-1.6,q)*step(q,-1.48)); st=max(st,step(.16,abs(vL.x))*step(abs(vL.x),.34)*step(.7,vL.y)*step(.85,vL.z)); st=max(st,step(.16,abs(vL.x))*step(abs(vL.x),.34)*step(1.38,vL.y)); st=max(st,step(vL.y,.47)); diffuseColor.rgb=mix(diffuseColor.rgb,cB,st*uRace);
+      // Dirt: thick at the bottom, and it climbs higher when uDirt grows. Small splashes reach further up.
+      vec2 dp=vec2(vL.z*.6+vL.x*.3,vL.y*.8); float nz=texture2D(tNoise,dp).r, nf=texture2D(tNoise,dp*3.7+.3).r;
+      float dirt=min(uDirt,1.)*smoothstep(.95,.3,vL.y-max(0.,uDirt-.7)*1.1+(.5-nz)*1.5+(nf-.5)*.5+step(vL.z,-1.9)*-.25);
+      dirt=max(dirt,smoothstep(.66,.72,nf)*smoothstep(.5,1.3,uDirt)*smoothstep(1.9,.9,vL.y)*.9);
+      // Snow lies on everything that points up.
+      dirt=max(dirt,uSnow*smoothstep(.55,.9,vUp)*smoothstep(1.,.35,nz+nf*.5-uSnow*.35));
+      diffuseColor.rgb=mix(diffuseColor.rgb,cD*(.75+.5*nf),dirt*.92);`
+        )
+        .replace(
+          '#include <lights_physical_fragment>',
+          '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-dirt;\n#endif'
         )
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(roughness,.95,dirt);');
     };

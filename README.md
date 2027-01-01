@@ -8,10 +8,11 @@ On a phone, open the link and choose **Add to Home Screen** to get an icon like 
 
 ## What's in it
 
-- **14 worlds:** snow, mud and city roads, two F1 tracks, a coral bay and an icy sea, and three places to fly
-- **25 rides:** 5 cars, 4 motorcycles, 3 F1 cars, 3 boats, 3 submarines, 4 planes and 3 helicopters. Most are free from the start; the best ones are unlocked with coins
+- **16 worlds:** snow, mud and city roads, a deep mud forest, two F1 tracks, a river rally through a mountain valley, a coral bay and an icy sea, and three places to fly
+- **27 rides:** 6 cars, 4 motorcycles, 3 F1 cars, 4 boats, 3 submarines, 4 planes and 3 helicopters. Most are free from the start; the best ones are unlocked with coins
 - **6 weapons:** a small missile is free. Mines, a machine gun, a homing missile, a triple rocket and a mega missile cost coins. Hit rivals to make them spin, and take the orange boxes to reload
 - **Real water:** waves, wakes and ripples that spread out, and a whole world below the surface
+- **Real mud and snow:** tyres press tracks with tread into the ground, puddles mirror the forest, and dirt and snow build up on your car
 - **1 to 10 laps**, with lap times
 - **3 ways to play:** Race against rivals, Rush against the clock, or Free roam
 - **Boost:** fill it by drifting, jumping, passing close, flying low and collecting coins
@@ -53,7 +54,9 @@ Then open `http://localhost:8000`. There is no build step.
 | `raceway.js` | The F1 tracks: kerbs, tyre walls, grandstands and start lights |
 | `vehicles.js` | Cars and planes |
 | `rides.js` | Motorcycles, F1 cars, boats, submarines, helicopters, and the list of all rides |
+| `offroad.js` | The boxy off-roader |
 | `water.js` | The water worlds: waves, sea floor, corals and icebergs |
+| `river.js` | The river rally: the valley, villages, bridges and trees |
 | `extras.js` | Coins, jump ramps, speed pads, Rush gates and music |
 | `net.js` | The connection to friends |
 | `graphics.js` | Settings, light, reflections and the final picture |

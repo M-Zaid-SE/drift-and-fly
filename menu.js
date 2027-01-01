@@ -100,7 +100,8 @@ async function pickWorld(i) {
   previewRide = null;
   previewPaint = null;
   rememberWorld(i);
-  changeSettings({ s: i });
+  // Some worlds look best in a certain light. You can still pick another one.
+  changeSettings({ s: i, t: WORLDS[i].light ?? settings.t });
   await loadWorld(i, settings.t);
   refreshMenu();
 }
@@ -283,7 +284,7 @@ function refreshMenu() {
       const b = card(`img/w${i}.webp`, q.name, i === settings.s, () => pickWorld(i));
       const s = document.createElement('small');
       const st = document.createElement('span');
-      s.textContent = `${TYPE[q.theme]}. ${q.note}`;
+      s.textContent = `${q.kind === 'river' ? 'River' : TYPE[q.theme]}. ${q.note}`;
       b.lastChild.append(s);
       st.className = 'st';
       st.innerHTML = [0, 1, 2].map(n => star(n < (P.stars[i] || 0))).join('');

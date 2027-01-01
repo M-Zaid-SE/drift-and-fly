@@ -29,7 +29,8 @@ const FORMULA = [
 const BOATS = [
   { name: 'Marlin', note: 'Speedboat, easy to steer', vmax: 38, acc: 12.5, grip: 1, style: 'speed' },
   { name: 'Otter', note: 'Jet ski, turns on a coin', vmax: 35, acc: 15, grip: 1.3, style: 'jetski' },
-  { name: 'Orca', note: 'Racing boat with a wing', vmax: 47, acc: 15, grip: 1.08, style: 'racer' }
+  { name: 'Orca', note: 'Racing boat with a wing', vmax: 47, acc: 15, grip: 1.08, style: 'racer' },
+  { name: 'Comet', note: 'Old rally car on a hull', vmax: 42, acc: 15, grip: 1.16, style: 'rally' }
 ];
 
 // SUBMARINES. v = normal speed in metres per second, turn = how tightly it turns, boost = how many times faster.
@@ -70,10 +71,10 @@ const MOVES = { car: 'road', bike: 'road', f1: 'road', boat: 'sea', sub: 'deep',
 
 // THE TABS ON THE START SCREEN. worlds = positions in the WORLDS list. The first one is where you start.
 const GROUPS = [
-  { id: 'car', name: 'Cars', kinds: ['car'], worlds: [0, 1, 2, 3, 4, 5, 6, 10, 11] },
-  { id: 'bike', name: 'Bikes', kinds: ['bike'], worlds: [3, 4, 0, 1, 2, 5, 6, 10, 11] },
+  { id: 'car', name: 'Cars', kinds: ['car'], worlds: [0, 14, 1, 2, 3, 4, 5, 6, 10, 11] },
+  { id: 'bike', name: 'Bikes', kinds: ['bike'], worlds: [3, 14, 4, 0, 1, 2, 5, 6, 10, 11] },
   { id: 'f1', name: 'F1', kinds: ['f1'], worlds: [10, 11, 5, 6] },
-  { id: 'water', name: 'Water', kinds: ['boat', 'sub'], worlds: [12, 13] },
+  { id: 'water', name: 'Water', kinds: ['boat', 'sub'], worlds: [15, 12, 13] },
   { id: 'air', name: 'Air', kinds: ['plane', 'heli'], worlds: [7, 8, 9] }
 ];
 const groupOfKind = kind => GROUPS.find(g => g.kinds.includes(kind)) || GROUPS[0];
@@ -834,6 +835,141 @@ const kindsForWorld = index => GROUPS.filter(g => g.worlds.includes(index)).flat
       body.add(canopy);
       stickerAt = [1.38, 0.42, -0.8, 0.27];
       half = 3.2;
+    } else if (model.style === 'rally') {
+      // A 1980s rally car without wheels, on a flat boat hull. Two people sit in the open cabin.
+      body.add(
+        mesh(
+          hull(
+            [
+              [-2.75, 1.0, 0.5, 0.92, -0.3],
+              [0, 1.04, 0.5, 0.94, -0.36],
+              [1.7, 1.0, 0.5, 0.72, -0.3],
+              [2.6, 0.84, 0.52, 0.36, 0.0],
+              [3.0, 0.5, 0.54, 0.1, 0.3]
+            ],
+            BLACK,
+            0x2a2d31
+          ),
+          gloss
+        )
+      );
+      P.push(
+        // The car body seen from the side: flat tail, low nose.
+        [
+          pinch(
+            slab(
+              [
+                [-2.66, 0.44],
+                [-2.74, 0.9],
+                [-2.5, 1.0],
+                [0.95, 0.98],
+                [2.5, 0.8],
+                [2.86, 0.62],
+                [2.8, 0.44]
+              ],
+              1.94,
+              0.06
+            ),
+            1.2,
+            2.9,
+            0.86
+          ),
+          [0, 0, 0],
+          color
+        ],
+        // White stripe over the bonnet and the tail.
+        [box(0.4, 0.02, 1.62), [0, 0.905, 1.72], WHITE, [0.115, 0, 0]],
+        [box(0.5, 0.02, 0.34), [0, 1.015, -2.5], WHITE],
+        // Open cabin: dark floor, side edges, and slats over the engine behind it.
+        [box(1.5, 0.05, 1.7), [0, 1.0, -0.2], BLACK],
+        [box(1.3, 0.1, 1.3), [0, 1.04, -1.65], BLACK],
+        rod([0.5, 1.0, -1.1], [0.5, 1.0, -0.95], 0.02, GREY),
+        // Seats and a steering wheel.
+        [box(0.5, 0.6, 0.14), [0.38, 1.25, -0.72], 0x2a2d31, [-0.2, 0, 0]],
+        [box(0.5, 0.6, 0.14), [-0.38, 1.25, -0.72], 0x2a2d31, [-0.2, 0, 0]],
+        [new THREE.TorusGeometry(0.16, 0.022, 6, 16), [0.38, 1.24, 0.12], GREY, [-0.5, 0, 0]],
+        // Bumper, motor pipes and the aerial with a flag.
+        [box(2.0, 0.16, 0.16), [0, 0.5, -2.78], 0x2a2d31],
+        [box(1.7, 0.24, 0.05), [0, 0.74, -2.75], BLACK],
+        [box(1.5, 0.15, 0.1), [0, 0.6, 2.86], BLACK],
+        rod([0.9, 0.95, -2.2], [0.96, 2.35, -2.5], 0.012, BLACK),
+        [box(0.02, 0.17, 0.24), [0.96, 2.3, -2.62], 0xff6a1a]
+      );
+      for (let i = 0; i < 6; i++) {
+        P.push([box(1.2, 0.04, 0.12), [0, 1.11, -1.12 - i * 0.21], 0x34383d, [0.5, 0, 0]]);
+      }
+      for (const s of [-1, 1]) {
+        P.push(
+          // Front window frame, roll bar, wing posts and wing ends, mirrors.
+          rod([s * 0.82, 0.98, 0.72], [s * 0.7, 1.52, 0.18], 0.04, color),
+          rod([s * 0.82, 0.98, -1.0], [s * 0.7, 1.52, -0.72], 0.04, color),
+          rod([s * 0.7, 1.52, 0.18], [s * 0.7, 1.52, -0.72], 0.04, color),
+          [box(0.05, 0.72, 0.3), [s * 0.72, 1.32, -2.5], BLACK, [-0.2, 0, 0]],
+          [box(0.05, 0.32, 0.6), [s * 1.12, 1.68, -2.62], color],
+          [box(0.14, 0.12, 0.1), [s * 1.02, 1.1, 0.5], BLACK],
+          [cyl(0.09, 0.34, 10).rotateX(Math.PI / 2), [s * 0.42, 0.2, -2.86], 0x2a2d31],
+          // The crew.
+          rod([s * 0.38, 1.06, -0.62], [s * 0.38, 1.44, -0.56], 0.17, s > 0 ? 0xd9531e : 0x3a4048, 0.2),
+          ball(s * 0.38, 1.66, -0.52, 0.16, 0.18, 0.19, s > 0 ? WHITE : 0xff7a1f),
+          ball(s * 0.38, 1.67, -0.43, 0.13, 0.08, 0.12, 0x0b1116),
+          rod([s * 0.52, 1.4, -0.5], [s * 0.46, 1.24, 0.06], 0.05, s > 0 ? 0xd9531e : 0x3a4048),
+          rod([s * 0.24, 1.4, -0.5], [s * 0.3, 1.24, 0.06], 0.05, s > 0 ? 0xd9531e : 0x3a4048)
+        );
+      }
+      P.push(
+        rod([0.7, 1.52, 0.18], [-0.7, 1.52, 0.18], 0.045, color),
+        rod([0.7, 1.52, -0.72], [-0.7, 1.52, -0.72], 0.045, color),
+        // The big rear wing.
+        [box(2.24, 0.05, 0.5), [0, 1.72, -2.6], color, [0.14, 0, 0]],
+        [box(0.9, 0.055, 0.5), [0, 1.722, -2.6], WHITE, [0.14, 0, 0]]
+      );
+      const screen = mesh(
+        slab(
+          [
+            [0.72, 0.98],
+            [0.2, 1.5],
+            [0.17, 1.48],
+            [0.68, 0.97]
+          ],
+          1.44,
+          0.01
+        ),
+        glass
+      );
+      const lamps = [0, 1, 2, 3].map(i => [
+        cyl(0.11, 0.1, 16).rotateX(Math.PI / 2),
+        [-0.42 + i * 0.28, 1.66, 0.2],
+        WHITE
+      ]);
+      lamps.push(
+        [box(0.4, 0.1, 0.05), [0.6, 0.72, 2.86], WHITE],
+        [box(0.4, 0.1, 0.05), [-0.6, 0.72, 2.86], WHITE]
+      );
+      const lights = [-1, 1].map(s => [box(0.42, 0.17, 0.04), [s * 0.62, 0.75, -2.79], WHITE]);
+      body.add(screen, mesh(mergeParts(lamps), headMat(), false), mesh(mergeParts(lights), tailMat(), false));
+      // Number plates: on the tail, and on the roll bar.
+      const plate = new THREE.MeshStandardMaterial({
+        roughness: 0.5,
+        map: paintCanvas(128, 64, g => {
+          g.fillStyle = '#f4f2ea';
+          g.fillRect(0, 0, 128, 64);
+          g.fillStyle = '#15171a';
+          g.font = '800 58px "Barlow Condensed","Arial Narrow",sans-serif';
+          g.textAlign = 'center';
+          g.fillText(String(num).padStart(2, '0'), 64, 53);
+        })
+      });
+      for (const [y, z, w] of [
+        [0.75, -2.785, 0.5],
+        [1.4, -0.78, 0.46]
+      ]) {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(w, w / 2), plate);
+        sign.position.set(0, y, z);
+        sign.rotation.y = Math.PI;
+        body.add(sign);
+      }
+      stickerAt = [0.985, 0.74, -0.2, 0.2];
+      half = 2.9;
     } else {
       body.add(
         mesh(

@@ -111,7 +111,15 @@ function addBots(go, from) {
       name: NAMES[i % NAMES.length],
       // Rivals drive the same kind as you. Aircraft and submarines get the same model too, to keep it fair.
       kind,
-      type: player.free && !race.mp ? player.type : i % 3,
+      // Everybody drives an off-roader in deep mud.
+      type:
+        player.free && !race.mp
+          ? player.type
+          : world.def.deep && player.kind === 'car'
+            ? [5, 3][i % 2]
+            : world.def.kind === 'river' && player.kind === 'boat'
+              ? 3
+              : i % 3,
       col: (settings.col + 1 + i) % PAINTS.length,
       num: 11 + i * 9,
       weapon: RIVAL_WEAPONS[go.d][i % RIVAL_WEAPONS[go.d].length],
@@ -582,6 +590,10 @@ function updateGame(dt) {
   }
   updateWater(dt);
   movePuffs(dt);
+  moveClods(dt);
+  if (world.showGrass) {
+    world.showGrass(camera.position.x, camera.position.z, detailLevel ? 90 : 45);
+  }
   post.uFlash.value = Math.max(0, post.uFlash.value - dt * 2);
   if (live) {
     if (race.state === 'race') {

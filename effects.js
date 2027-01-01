@@ -2,7 +2,7 @@
 'use strict';
 
 // ---------- tyre prints: a scrolling height map the ground shader reads ----------
-const PRINT_PIXELS = 1024;
+const PRINT_PIXELS = 2048;
 const printTarget = new THREE.WebGLRenderTarget(PRINT_PIXELS, PRINT_PIXELS, { depthBuffer: false });
 printTarget.texture.wrapS = printTarget.texture.wrapT = THREE.RepeatWrapping;
 shaderValues.tTracks.value = printTarget.texture;
@@ -24,13 +24,14 @@ let printCell = [1e9, 1e9];
     I.push(b, b + 1, b + 2, b, b + 2, b + 3);
     for (let k = 0; k < 4; k++) {
       printUv[(b + k) * 2] = k === 1 || k === 2 ? 1 : 0;
+      // The second number is the distance along the mark. The tread pattern uses it.
     }
   }
   printShape.setAttribute(
     'position',
     new THREE.BufferAttribute(printPos, 3).setUsage(THREE.DynamicDrawUsage)
   );
-  printShape.setAttribute('uv', new THREE.BufferAttribute(printUv, 2));
+  printShape.setAttribute('uv', new THREE.BufferAttribute(printUv, 2).setUsage(THREE.DynamicDrawUsage));
   printShape.setAttribute('a', new THREE.BufferAttribute(printDepth, 1).setUsage(THREE.DynamicDrawUsage));
   printShape.setIndex(I);
   const m = new THREE.Mesh(
@@ -43,7 +44,7 @@ let printCell = [1e9, 1e9];
       vertexShader:
         'attribute float a;varying vec2 v;varying float k;void main(){v=uv;k=a;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
       fragmentShader:
-        'varying vec2 v;varying float k;void main(){ if(k<0.){gl_FragColor=vec4(.5,.5,.5,1.);return;} float x=abs(v.x-.5)*2.;float in1=1.-smoothstep(.42,.6,x);float rim=smoothstep(.45,.68,x)*(1.-smoothstep(.72,1.,x));gl_FragColor=vec4(vec3(mix(.5,.12,in1)+rim*.16),max(in1,rim*.8)*k);}'
+        'varying vec2 v;varying float k;void main(){ if(k<0.){gl_FragColor=vec4(.5,.5,.5,1.);return;} float x=abs(v.x-.5)*2.;float in1=1.-smoothstep(.42,.6,x);in1*=mix(1.,.62,step(.5,fract(v.y*2.6+abs(v.x-.5)*1.4))*(1.-smoothstep(.5,.62,x)));float rim=smoothstep(.45,.68,x)*(1.-smoothstep(.72,1.,x));gl_FragColor=vec4(vec3(mix(.5,.12,in1)+rim*.16),max(in1,rim*.8)*k);}'
     })
   );
   m.frustumCulled = false;
@@ -51,7 +52,7 @@ let printCell = [1e9, 1e9];
 }
 
 // Saves one piece of tyre mark to be drawn in this frame.
-const queuePrint = (p, a) => {
+const queuePrint = (p, a, along0 = 0, along1 = 0) => {
   if (printCount >= MAX_PRINTS) {
     return;
   }
@@ -59,6 +60,7 @@ const queuePrint = (p, a) => {
     printPos[printCount * 12 + k * 3] = p[k][0];
     printPos[printCount * 12 + k * 3 + 1] = p[k][1];
     printDepth[printCount * 4 + k] = a;
+    printUv[(printCount * 4 + k) * 2 + 1] = k < 2 ? along0 : along1;
   }
   printCount++;
 };
@@ -71,6 +73,7 @@ function stampTyre(x0, z0, x1, z1, w, a) {
   if (l < 0.01 || l > 6) {
     return;
   }
+  const along = ((x0 * dx + z0 * dz) / l) % 1000;
   const nx = (-dz / l) * w;
   const nz = (dx / l) * w;
   const ox = Math.floor(x0 / PRINT_AREA) * PRINT_AREA;
@@ -90,7 +93,9 @@ function stampTyre(x0, z0, x1, z1, w, a) {
           [x1 + nx + ex + sx, z1 + nz + ez + sz],
           [x1 - nx + ex + sx, z1 - nz + ez + sz]
         ],
-        a
+        a,
+        along - 0.04,
+        along + l + 0.04
       );
     }
   }
@@ -242,6 +247,60 @@ function movePuffs(dt) {
     puffShape.attributes.c.needsUpdate =
     puffShape.attributes.s.needsUpdate =
       true;
+}
+
+// LUMPS OF MUD. Small solid pieces that fly off the tyres and fall down again. At most 140 at the same time.
+const MAX_CLODS = isTouch ? 90 : 140;
+const clodData = Array.from({ length: MAX_CLODS }, () => ({
+  t: 0,
+  x: 0,
+  y: 0,
+  z: 0,
+  vx: 0,
+  vy: 0,
+  vz: 0,
+  s: 1
+}));
+let nextClod = 0;
+const clodMesh = new THREE.InstancedMesh(
+  new THREE.IcosahedronGeometry(1, 0),
+  new THREE.MeshStandardMaterial({ color: 0x3b2617, roughness: 0.45, flatShading: true }),
+  MAX_CLODS
+);
+clodMesh.frustumCulled = false;
+clodMesh.castShadow = false;
+clodMesh.visible = false;
+scene.add(clodMesh);
+const clodMatrix = new THREE.Matrix4();
+const clodTurn = new THREE.Euler();
+
+function throwClod(x, y, z, vx, vy, vz, size) {
+  nextClod = (nextClod + 1) % MAX_CLODS;
+  Object.assign(clodData[nextClod], { t: 1.5, x, y, z, vx, vy, vz, s: size });
+}
+
+function moveClods(dt) {
+  clodMesh.visible = false;
+  clodData.forEach((c, i) => {
+    if (c.t > 0) {
+      c.t -= dt;
+      c.vy -= 16 * dt;
+      c.x += c.vx * dt;
+      c.y += c.vy * dt;
+      c.z += c.vz * dt;
+      // Gone when it hits the ground.
+      if (c.vy < 0 && c.y < world.ground(c.x, c.z)) {
+        c.t = 0;
+      }
+      clodMesh.visible = !!effects.parts.value;
+    }
+    clodTurn.set(c.t * 9 + i, c.t * 7, 0);
+    clodMatrix.makeRotationFromEuler(clodTurn);
+    clodMatrix.scale(tempVector.setScalar(c.t > 0 ? c.s : 0));
+    clodMatrix.setPosition(c.x, c.y, c.z);
+    clodMesh.setMatrixAt(i, clodMatrix);
+  });
+  clodMesh.instanceMatrix.needsUpdate = true;
 }
 
 // Falling snow in snow worlds, and rain in mud worlds (uRain = 1). The flakes always stay around the camera.

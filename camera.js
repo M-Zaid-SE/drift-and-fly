@@ -6,7 +6,8 @@
 const SPRAY_COLORS = {
   snow: [0.92, 0.95, 1],
   ice: [0.9, 0.95, 1],
-  mud: [0.2, 0.13, 0.08],
+  mud: [0.072, 0.056, 0.043],
+  brown: [0.17, 0.145, 0.115], // muddy water
   water: [0.55, 0.5, 0.42],
   tar: [0.62, 0.62, 0.64],
   grass: [0.28, 0.25, 0.14],
@@ -53,7 +54,12 @@ function drawBoat(boat, model, dt) {
     // The wake: push the water from where the stern was to where it is now.
     if (boat.wake && speed > 1 && Math.hypot(sternX - boat.wake[0], sternZ - boat.wake[1]) < 12) {
       const power = clamp(speed / 30, 0.1, 1.2);
-      ripples.push(boat.wake[0], boat.wake[1], sternX, sternZ, half * 0.8, 0.3 * power, 0.25 + 0.5 * plane);
+      ripples.push(boat.wake[0], boat.wake[1], sternX, sternZ, half * 0.95, 0.3 * power, 0.35 + 0.6 * plane);
+      // A wider and thinner strip of foam on both sides. It breaks up into lace.
+      // Only for you, because the water can take just a few pushes in every step.
+      if (boat === player) {
+        ripples.push(boat.wake[0], boat.wake[1], sternX, sternZ, half * 2.5, 0, 0.62 * plane);
+      }
     }
     boat.wake = [sternX, sternZ];
   } else {
@@ -72,7 +78,7 @@ function drawBoat(boat, model, dt) {
   if (boat.air || speed < 5 || far > 180) {
     return;
   }
-  const color = litColor(SPRAY_COLORS.sea);
+  const color = litColor([1.05, 1.2, 1.42]);
   const mine = boat === player ? 1 : 0.45;
   // Spray from both sides of the bow, more on the outside of a bend.
   let n = speed * 0.022 * mine * dt * 60 * (1 + Math.abs(boat.steer) * 1.2);
@@ -88,10 +94,44 @@ function drawBoat(boat, model, dt) {
       boat.vx * 0.55 + cs * s * out,
       1.2 + Math.random() * 2.6 * (0.5 + speed / 40),
       boat.vz * 0.55 - sn * s * out,
-      0.35 + Math.random() * 0.7,
+      0.22 + Math.random() * 0.45,
       0.55 + Math.random() * 0.3,
       0.5,
       10,
+      color
+    );
+  }
+  // Small bright drops that fly in a fan behind the boat, and a soft mist that hangs over the wake.
+  const fan = speed * 0.034 * mine * dt * 60;
+  for (let drops = fan; drops > 0 && Math.random() < drops; drops--) {
+    const s = Math.random() * 2 - 1;
+    const out = s * (3 + Math.random() * 4);
+    addPuff(
+      sternX + cs * s * half,
+      boat.y + 0.1,
+      sternZ - sn * s * half,
+      boat.vx * (0.25 + Math.random() * 0.35) + cs * out,
+      (2 + Math.random() * 4.5) * (0.4 + speed / 45),
+      boat.vz * (0.25 + Math.random() * 0.35) - sn * out,
+      0.06 + Math.random() * 0.11,
+      0.7 + Math.random() * 0.3,
+      1,
+      11,
+      color
+    );
+  }
+  if (speed > 14 && Math.random() < dt * 9 * mine) {
+    addPuff(
+      sternX - sn * 4,
+      boat.y + 0.7,
+      sternZ - cs * 4,
+      boat.vx * 0.12,
+      0.7,
+      boat.vz * 0.12,
+      3.2,
+      1.9,
+      0.13,
+      0,
       color
     );
   }
@@ -251,9 +291,10 @@ function drawCar(driver, model, dt) {
   const bikeLean = bike ? clamp(-driver.steer * Math.min(speed, 32) * 0.03, -0.88, 0.88) : 0;
   driver.ln = lerp(driver.ln || 0, bike ? bikeLean : lean, 1 - Math.exp(-dt * (bike ? 6 : 8)));
   driver.land = Math.max(0, (driver.land || 0) - dt);
-  model.body.rotation.z = -driver.ln;
+  model.body.rotation.z = -driver.ln * (model.travel ? 1.7 : 1);
   // Nose down when braking, nose up on the gas. A motorcycle with boost rides on its back wheel.
-  const dive = driver.brake ? 0.022 : driver.thr ? -0.016 : 0;
+  const soft = model.travel ? 2.4 : 1;
+  const dive = (driver.brake ? 0.022 : driver.thr ? -0.016 : 0) * soft;
   const wheelie = bike && driver.nos && speed < 62 && !driver.air ? -0.34 : 0;
   model.body.rotation.x = lerp(model.body.rotation.x, dive + wheelie, 0.1);
   model.body.position.y =
@@ -285,7 +326,7 @@ function drawCar(driver, model, dt) {
   }
   // Spin the wheels, and turn the front ones.
   model.wheels.forEach((w, i) => {
-    w.w.rotation.x = driver.spin;
+    w.w.rotation.x = (driver.spin * 0.35) / (model.wheelSize || 0.35);
     if (w.front ?? i < 2) {
       w.st.rotation.y = -driver.steer * (bike ? 0.16 : 0.42);
     }
@@ -296,7 +337,9 @@ function drawCar(driver, model, dt) {
     model.blob.visible = !driver.air;
   }
   const cameraDistance = Math.hypot(driver.x - camera.position.x, driver.z - camera.position.z);
+  moveSprings(driver, model, dt, cameraDistance);
   const surface = driver.sf;
+  getDirty(driver, model, surface, speed, dt);
   if (!surface || driver.air) {
     driver.wl = null;
     return;
@@ -335,6 +378,9 @@ function drawCar(driver, model, dt) {
   } else {
     driver.wake = null;
   }
+  if (!bike) {
+    splashPuddle(driver, surface, speed, cameraDistance, dt);
+  }
   // Snow, mud, water or smoke from the back wheels. More when you slide.
   const slide = Math.abs(driver.slip || 0);
   const amount =
@@ -363,9 +409,101 @@ function drawCar(driver, model, dt) {
         heavy ? 0.6 : 0.9 + Math.random() * 0.5,
         heavy ? 0.75 : 0.34,
         heavy ? 11 : 1.6,
-        litColor(SPRAY_COLORS[surface.kind])
+        litColor(SPRAY_COLORS[surface.kind === 'water' && world.theme === 'mud' ? 'brown' : surface.kind])
+      );
+      // Lumps of mud that fly off the tyres.
+      if (surface.kind === 'mud' && Math.random() < 0.8) {
+        throwClod(
+          px,
+          driver.y + 0.2,
+          pz,
+          driver.vx * 0.45 + (Math.random() - 0.5) * 4,
+          2.5 + Math.random() * 5,
+          driver.vz * 0.45 + (Math.random() - 0.5) * 4,
+          0.035 + Math.random() * Math.random() * 0.13
+        );
+      }
+    }
+  }
+}
+
+// SPRINGS: each wheel follows the ground under it, so you see the wheels work on a bumpy road.
+function moveSprings(driver, model, dt, cameraDistance) {
+  if (driver.kind !== 'car' || world.paved || cameraDistance > 70) {
+    return;
+  }
+  const travel = model.travel || 0.07;
+  const sn = Math.sin(driver.yaw);
+  const cs = Math.cos(driver.yaw);
+  for (const wheel of model.wheels) {
+    const a = wheel.st.position.x;
+    const b = wheel.st.position.z;
+    wheel.rest = wheel.rest ?? wheel.st.position.y;
+    // In the air the wheels hang down.
+    let move = -travel;
+    if (!driver.air) {
+      const carHeight = driver.y + Math.sin(driver.pitch) * b + Math.sin(driver.roll) * a;
+      move = clamp(
+        world.ground(driver.x + cs * a + sn * b, driver.z - sn * a + cs * b) - carHeight,
+        -travel,
+        travel
       );
     }
+    wheel.move = lerp(wheel.move || 0, move, 1 - Math.exp(-dt * 18));
+    wheel.st.position.y = wheel.rest + wheel.move;
+  }
+}
+
+// Mud sticks to the car while you drive, and the river washes some of it off.
+function getDirty(driver, model, surface, speed, dt) {
+  if (!model.paint || !surface || driver.air) {
+    return;
+  }
+  const paint = model.paint.userData;
+  if (world.theme === 'snow') {
+    // Powder snow sticks to the sides, and slowly covers the roof and the bonnet.
+    driver.dirt = Math.min(1.35, driver.dirt + speed * 0.0006 * dt);
+    paint.uDirt.value = driver.dirt;
+    paint.uSnow.value = clamp((driver.dirt - 0.45) * 1.3, 0, 1);
+    return;
+  }
+  if (world.theme !== 'mud') {
+    return;
+  }
+  const washing = surface.kind === 'water' && world.onLake(driver.x, driver.z);
+  driver.dirt = clamp(
+    driver.dirt + (washing ? -0.35 : speed * 0.0011 * (surface.deep ? 1.7 : 1)) * dt,
+    0.3,
+    1.6
+  );
+  paint.uDirt.value = driver.dirt;
+}
+
+// Driving through a puddle throws a sheet of water out to both sides.
+function splashPuddle(driver, surface, speed, cameraDistance, dt) {
+  if (surface.kind !== 'water' || speed < 7 || cameraDistance > 70) {
+    return;
+  }
+  const sn = Math.sin(driver.yaw);
+  const cs = Math.cos(driver.yaw);
+  const color = litColor(SPRAY_COLORS[world.theme === 'mud' ? 'brown' : 'water']);
+  const power = Math.min(1, speed / 28);
+  for (let n = dt * 60 * (driver === player ? 2.4 : 1); n > 0 && Math.random() < n; n--) {
+    const s = Math.random() < 0.5 ? 1 : -1;
+    const out = (3 + Math.random() * 5) * power * s;
+    addPuff(
+      driver.x + cs * s * 0.95 + sn * 1.3,
+      driver.y + 0.15,
+      driver.z - sn * s * 0.95 + cs * 1.3,
+      driver.vx * 0.5 + cs * out,
+      (2 + Math.random() * 4.5) * power,
+      driver.vz * 0.5 - sn * out,
+      0.35 + Math.random() * 0.6,
+      0.65,
+      0.55,
+      12,
+      color
+    );
   }
 }
 

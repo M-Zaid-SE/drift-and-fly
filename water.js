@@ -47,6 +47,36 @@ const SEAS = [
   }
 ];
 
+// THE RIVER (see river.js). pts = the points [x, z] that the river runs through. haze = how misty the air is.
+// light = the light that suits it best (1 = evening).
+const RIVERS = [
+  {
+    theme: 'water',
+    kind: 'river',
+    light: 1,
+    name: 'River Rally',
+    note: 'Village, bridges, calm water',
+    seed: 29,
+    waves: 0.2,
+    clear: 0.3,
+    haze: 1.25,
+    shallow: [0.05, 0.25, 0.19],
+    deep: [0.006, 0.085, 0.075],
+    under: [0.03, 0.17, 0.14],
+    fogFar: 0.03,
+    sand: 0x8b7a5a,
+    rock: 0x6a655c,
+    top: 0x6f7a2e,
+    // prettier-ignore
+    pts: [
+      [0, -400], [140, -410], [280, -365], [395, -260], [415, -115], [325, 0], [200, 30], [120, 115],
+      [190, 220], [330, 262], [385, 365], [265, 440], [100, 425], [-20, 335], [-130, 270], [-260, 330],
+      [-390, 290], [-420, 150], [-320, 60], [-180, 45], [-90, -45], [-150, -150], [-290, -175],
+      [-400, -265], [-330, -390], [-160, -420]
+    ]
+  }
+];
+
 // ---------- waves ----------
 // The sea is four long waves added together. Each one: [direction x, direction z, metres between tops, height, speed].
 const WAVES = [
@@ -111,8 +141,9 @@ class WaterWorld {
   // The course: a wavy loop. px, pz = the line that boats follow. py = how deep the submarine course is there.
   path() {
     const seed = this.def.seed;
-    const points = [];
-    for (let i = 0; i < 20; i++) {
+    const river = this.def.kind === 'river';
+    const points = (this.def.pts || []).map(p => new THREE.Vector3(p[0], 0, p[1]));
+    for (let i = 0; i < 20 && !river; i++) {
       const angle = (i / 20) * Math.PI * 2;
       const radius = 330 * (1 + 0.2 * Math.sin(3 * angle + seed) + 0.13 * Math.sin(5 * angle + seed * 2));
       points.push(new THREE.Vector3(Math.sin(angle) * radius, 0, Math.cos(angle) * radius));
@@ -131,7 +162,10 @@ class WaterWorld {
       this.px[i] = p.x;
       this.pz[i] = p.z;
       // The submarine course goes up and down between 1 and 17 metres deep. It starts near the surface.
-      this.py[i] = Math.min(-1, -9 + 7 * Math.cos(t * 3) + 2.5 * Math.sin(t * 7));
+      // The river is not that deep, so there it stays between 1.5 and 4 metres.
+      this.py[i] = river
+        ? -2.7 + 1.2 * Math.cos(t * 6)
+        : Math.min(-1, -9 + 7 * Math.cos(t * 3) + 2.5 * Math.sin(t * 7));
     }
     for (let i = 0; i < pointCount; i++) {
       const after = (i + 1) % pointCount;
@@ -552,45 +586,15 @@ class WaterWorld {
       }
     });
 
-    // Schools of fish. They swim in circles; the shader moves them.
-    const r = seededRandom(def.seed + 90);
-    const fish = new THREE.InstancedMesh(kit.fish, kit.fishMat, 260);
-    for (let i = 0; i < 260; i++) {
-      const school = Math.floor(i / 13);
-      const q = seededRandom(school * 17 + def.seed);
-      const point = (q() * this.M) | 0;
-      const o = (q() - 0.5) * 34;
-      const x = this.px[point] + Math.cos(this.yaw[point]) * o;
-      const z = this.pz[point] - Math.sin(this.yaw[point]) * o;
-      const y = clamp(this.at(x, z) + 4 + q() * 9, -24, -3);
-      const size = 0.7 + q() * 1.1;
-      fish.setMatrixAt(
-        i,
-        M4.makeScale(size, size, size).setPosition(
-          x + (r() - 0.5) * 2,
-          y + (r() - 0.5) * 2.6,
-          z + (r() - 0.5) * 2
-        )
-      );
-      fish.setColorAt(i, colour.setHSL([0.08, 0.14, 0.55, 0.0, 0.62][(q() * 5) | 0], 0.85, 0.55));
+    if (def.kind === 'river') {
+      this.extraMeshes(scatter, stand);
+    } else {
+      this.seaLife(kit, M4, colour);
     }
-    fish.frustumCulled = false;
-    G.add(fish);
-    this.trash.push(fish);
-
-    // An old plane wreck on the sea floor.
-    const wreckAt = Math.round(this.M * 0.3);
-    const wreck = (this.wreck = Vehicles.build('plane', 2, 0x6d7a5a, 9));
-    const wx = this.px[wreckAt] + Math.cos(this.yaw[wreckAt]) * 13;
-    const wz = this.pz[wreckAt] - Math.sin(this.yaw[wreckAt]) * 13;
-    wreck.g.position.set(wx, this.at(wx, wz) + 1.6, wz);
-    wreck.g.rotation.set(0.3, this.yaw[wreckAt] + 0.9, 0.42);
-    wreck.g.scale.setScalar(1.7);
-    G.add(wreck.g);
 
     // Buoys: red on the left, green on the right. They bob on the waves.
     const buoys = [];
-    for (let i = 0; i < this.M; i += 18) {
+    for (let i = 0; i < this.M; i += def.kind === 'river' ? 60 : 18) {
       for (const s of [-1, 1]) {
         buoys.push([
           this.px[i] + Math.cos(this.yaw[i]) * s * (HALF_SEA_LANE + 1.5),
@@ -650,6 +654,47 @@ class WaterWorld {
       G.add(ring);
       return ring;
     });
+  }
+
+  // Only in the sea: fish, and an old plane wreck.
+  seaLife(kit, M4, colour) {
+    // Schools of fish. They swim in circles; the shader moves them.
+    const def = this.def;
+    const G = this.group;
+    const r = seededRandom(def.seed + 90);
+    const fish = new THREE.InstancedMesh(kit.fish, kit.fishMat, 260);
+    for (let i = 0; i < 260; i++) {
+      const school = Math.floor(i / 13);
+      const q = seededRandom(school * 17 + def.seed);
+      const point = (q() * this.M) | 0;
+      const o = (q() - 0.5) * 34;
+      const x = this.px[point] + Math.cos(this.yaw[point]) * o;
+      const z = this.pz[point] - Math.sin(this.yaw[point]) * o;
+      const y = clamp(this.at(x, z) + 4 + q() * 9, -24, -3);
+      const size = 0.7 + q() * 1.1;
+      fish.setMatrixAt(
+        i,
+        M4.makeScale(size, size, size).setPosition(
+          x + (r() - 0.5) * 2,
+          y + (r() - 0.5) * 2.6,
+          z + (r() - 0.5) * 2
+        )
+      );
+      fish.setColorAt(i, colour.setHSL([0.08, 0.14, 0.55, 0.0, 0.62][(q() * 5) | 0], 0.85, 0.55));
+    }
+    fish.frustumCulled = false;
+    G.add(fish);
+    this.trash.push(fish);
+
+    // An old plane wreck on the sea floor.
+    const wreckAt = Math.round(this.M * 0.3);
+    const wreck = (this.wreck = Vehicles.build('plane', 2, 0x6d7a5a, 9));
+    const wx = this.px[wreckAt] + Math.cos(this.yaw[wreckAt]) * 13;
+    const wz = this.pz[wreckAt] - Math.sin(this.yaw[wreckAt]) * 13;
+    wreck.g.position.set(wx, this.at(wx, wz) + 1.6, wz);
+    wreck.g.rotation.set(0.3, this.yaw[wreckAt] + 0.9, 0.42);
+    wreck.g.scale.setScalar(1.7);
+    G.add(wreck.g);
   }
 
   // THE WATER SURFACE. Close to you the grid is fine, so you can see every wave; far away it is coarse.
@@ -794,7 +839,9 @@ class WaterWorld {
 
   // Frees the memory when you leave this world.
   dispose() {
-    Vehicles.kill(this.wreck);
+    if (this.wreck) {
+      Vehicles.kill(this.wreck);
+    }
     this.trash.forEach(thing => thing.dispose());
     this.group.removeFromParent();
   }
@@ -1026,9 +1073,9 @@ function seaKit() {
   return kit;
 }
 
-// ALL WORLDS IN ONE LIST: 0 to 6 driving, 7 to 9 flying, 10 and 11 F1 tracks, 12 and 13 water.
+// ALL WORLDS IN ONE LIST: 0 to 6 driving, 7 to 9 flying, 10 and 11 F1 tracks, 12 and 13 water, 14 deep mud, 15 the river.
 // Stars and best times are saved by these numbers, so always add new worlds at the end.
-const WORLDS = [...STAGES, ...FLIGHTS, ...CIRCUITS, ...SEAS];
+const WORLDS = [...STAGES, ...FLIGHTS, ...CIRCUITS, ...SEAS, ...MUDLANDS, ...RIVERS];
 
 // Builds any world.
 const buildWorld = (index, assets) => {
@@ -1036,7 +1083,9 @@ const buildWorld = (index, assets) => {
   return theme === 'fly'
     ? new FlightWorld(index, assets)
     : theme === 'water'
-      ? new WaterWorld(index, assets)
+      ? WORLDS[index].kind === 'river'
+        ? new RiverWorld(index, assets)
+        : new WaterWorld(index, assets)
       : new Stage(index, assets);
 };
 

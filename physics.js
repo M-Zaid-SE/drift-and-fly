@@ -76,7 +76,8 @@ function createDriver(options) {
   driver.mod = Vehicles.build(driver.kind, driver.type, PAINTS[driver.col], driver.num);
   if (driver.mod.paint) {
     driver.mod.paint.userData.cD.value.set(DIRT_COLORS[world.theme]);
-    driver.mod.paint.userData.uDirt.value = { snow: 0.8, mud: 1.25 }[world.theme] || 0;
+    driver.mod.paint.userData.uDirt.value = { snow: 0.45, mud: 0.35 }[world.theme] || 0;
+    driver.dirt = driver.mod.paint.userData.uDirt.value;
   }
   if (driver.kind === 'plane') {
     driver.tr = [new Trail(), new Trail()];
@@ -164,6 +165,12 @@ function moveCar(car, input, dt) {
   const boat = car.kind === 'boat';
   const surface = world.surface(car.x, car.z);
   let grip = surface.mu * model.grip;
+  let drag = surface.drag;
+  if (surface.deep && model.mud) {
+    // Off-roaders have mud tyres: they keep their grip, and deep mud hardly slows them down.
+    grip *= 1.15;
+    drag *= 0.3;
+  }
   if (car.kind === 'f1') {
     // F1 wings press the car down: the faster it goes, the better it holds the road. Off the road that is no help.
     grip *= surface.drag ? 0.6 : 1 + Math.min(0.35, Math.abs(car.v) / 260);
@@ -218,7 +225,7 @@ function moveCar(car, input, dt) {
     if (input.hb) {
       acceleration -= 6 * Math.sign(forwardSpeed) * Math.min(1, speed / 4);
     }
-    acceleration -= forwardSpeed * (0.035 + surface.drag);
+    acceleration -= forwardSpeed * (0.035 + drag);
     forwardSpeed += acceleration * dt;
     if (!input.gas && !input.br && Math.abs(forwardSpeed) < 0.25) {
       forwardSpeed = 0;

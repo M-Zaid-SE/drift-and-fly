@@ -195,7 +195,8 @@ function setTimeOfDay(i) {
   scene.fog.color.setRGB(f.x, f.y, f.z);
   // Flying worlds have thinner fog, so you can see far.
   scene.fog.density =
-    preset.fog * (fly ? 0.15 : mud ? 1.25 : theme === 'gp' ? 0.6 : theme === 'water' ? 0.5 : 1);
+    preset.fog *
+    (fly ? 0.15 : mud ? 1.25 : theme === 'gp' ? 0.6 : theme === 'water' ? world.def.haze || 0.5 : 1);
   renderer.setClearColor(scene.fog.color, 1);
   const m = {
     snow: [0x4a4c56, 0xdfe8f5],
@@ -341,24 +342,47 @@ const tempVector = new THREE.Vector3();
 const fr = new THREE.Frustum();
 const pv = new THREE.Matrix4();
 
+let skipMirror = false;
+
 // Water and ice reflections: draws the world once more, upside down, from below the surface.
 function drawReflection() {
   const lk = world.lake;
-  const y = world.lakeY;
+  let y = world.lakeY;
+  // Puddles on a muddy road stand at different heights, so we use the height of the road where you are.
+  const puddles = world.theme === 'mud' && player;
+  const puddle = shaderValues.uPuddle.value;
+  const oldPicture = puddle.x;
   shaderValues.uMirrorOn.value = 0;
-  if (!lk || !effects.mirror.value || detailLevel === 0 || camera.position.y < y + 0.1) {
+  puddle.x = 0;
+  if (!lk || !effects.mirror.value || detailLevel === 0) {
     return;
   }
   camera.updateMatrixWorld();
   fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  if (!world.fly && !world.water) {
-    const l = world.def.lake;
-    if (
-      Math.hypot(camera.position.x - l.x, camera.position.z - l.z) > l.r + 190 ||
-      !fr.intersectsObject(lk)
-    ) {
+  let clipAt = -0.05;
+  const l = world.def.lake;
+  const lakeInView =
+    world.fly ||
+    world.water ||
+    (Math.hypot(camera.position.x - l.x, camera.position.z - l.z) < l.r + (puddles ? 40 : 190) &&
+      fr.intersectsObject(lk));
+  if (!lakeInView) {
+    if (!puddles) {
       return;
     }
+    // Medium detail draws this picture only every second time.
+    skipMirror = !skipMirror;
+    if (detailLevel === 1 && skipMirror && oldPicture) {
+      puddle.x = 1;
+      return;
+    }
+    puddle.y = Math.abs(player.y - puddle.y) > 3 ? player.y : lerp(puddle.y, player.y, 0.15);
+    y = puddle.y;
+    // Leave out the bumpy ground itself, or it would cover the trees in the picture.
+    clipAt = 0.6;
+  }
+  if (camera.position.y < y + 0.1) {
+    return;
   }
   mirrorCamera.copy(camera, false);
   const e = camera.matrixWorld.elements;
@@ -380,7 +404,7 @@ function drawReflection() {
     .multiply(mirrorCamera.matrixWorldInverse);
   pl.setFromNormalAndCoplanarPoint(
     new THREE.Vector3(0, 1, 0),
-    new THREE.Vector3(0, y - 0.05, 0)
+    new THREE.Vector3(0, y + clipAt, 0)
   ).applyMatrix4(mirrorCamera.matrixWorldInverse);
   v4.set(pl.normal.x, pl.normal.y, pl.normal.z, pl.constant);
   const p = mirrorCamera.projectionMatrix.elements;
@@ -399,6 +423,8 @@ function drawReflection() {
   const wasVisible = lk.visible;
   lk.visible = false;
   snowfall.visible = false;
+  const grassShown = (world.grass || []).map(m => m.visible);
+  (world.grass || []).forEach(m => (m.visible = false));
   const au = renderer.shadowMap.autoUpdate;
   renderer.shadowMap.autoUpdate = false;
   renderer.setRenderTarget(mirrorTarget);
@@ -407,7 +433,12 @@ function drawReflection() {
   renderer.shadowMap.autoUpdate = au;
   lk.visible = wasVisible;
   snowfall.visible = sv;
-  shaderValues.uMirrorOn.value = 1;
+  (world.grass || []).forEach((m, i) => (m.visible = grassShown[i]));
+  if (lakeInView) {
+    shaderValues.uMirrorOn.value = 1;
+  } else {
+    puddle.x = 1;
+  }
 }
 
 // Draws one pass over the whole screen.
