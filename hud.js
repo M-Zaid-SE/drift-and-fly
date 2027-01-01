@@ -45,7 +45,7 @@ function drawMapPicture() {
   const c = (mapPicture = document.createElement('canvas'));
   c.width = c.height = 300;
   const pen = c.getContext('2d');
-  const mapReach = world.fly ? 2150 : 330;
+  const mapReach = world.mapReach;
   const mapScale = 140 / mapReach;
   mapPicture.k = mapScale;
   pen.translate(150, 150);
@@ -70,7 +70,7 @@ function drawMapPicture() {
   pen.stroke();
 }
 
-const lapCount = () => (world.fly ? 1 : race.go.l);
+const lapCount = () => race.go.l;
 // How far you must go to finish: laps times the points in one lap.
 const finishPoint = () => lapCount() * world.M;
 
@@ -82,18 +82,39 @@ const raceOrder = () =>
 
 let hudWait = 0;
 
+// The line under the speed: the lap, the ring, the height or the depth, and the time.
+function statusLine(t) {
+  if (race.rush) {
+    return `${race.rush.score.toLocaleString('en')} m · gate ${race.rush.k + 1}`;
+  }
+  if (race.free) {
+    if (player.kind === 'sub') {
+      return `Depth ${Math.max(0, Math.round(-player.y))} m`;
+    }
+    return player.free ? `Height ${Math.round(player.y)} m` : world.def.name;
+  }
+  const lap = clamp(Math.floor(player.prog / world.M) + 1, 1, lapCount());
+  const parts = [];
+  if (!player.free || lapCount() > 1) {
+    parts.push(`Lap ${lap}/${lapCount()}`);
+  }
+  if (player.free) {
+    const ringCount = world.rings.length;
+    parts.push(`Ring ${Math.min((player.ring % ringCount) + 1, ringCount)}/${ringCount}`);
+  }
+  parts.push(formatTime(Math.max(0, t) + race.pen));
+  return parts.join(' · ');
+}
+
 // Updates everything on the screen during a race.
 function updateHud(dt, t) {
   if (!player) {
     return;
   }
   // Speed in km/h.
-  const v = Math.hypot(player.vx, player.vz, world.fly ? player.vy : 0) * 3.6;
+  const v = Math.hypot(player.vx, player.vz, player.free ? player.vy : 0) * 3.6;
   setText(speedNumber, String(Math.round(v)));
-  const gear = Math.max(0, Math.min(5, Math.floor(v / 34)));
-  player.rpm = world.fly
-    ? clamp(v / 560, 0, 1)
-    : clamp(v < 3 ? player.thr * 0.45 : 0.32 + ((v - gear * 34) / 34) * 0.62 + player.thr * 0.05, 0.08, 1);
+  updateEngine(player, dt);
   const n = Math.round(player.rpm * 13);
   revLights.forEach((r, i) => r.classList.toggle('on', i < n));
   messageTime -= dt;
@@ -117,18 +138,7 @@ function updateHud(dt, t) {
     setText(placeNumber, 'P' + p);
     setText(placeTotal, '/' + o.length);
   }
-  setText(
-    $('sub'),
-    race.rush
-      ? `${race.rush.score.toLocaleString('en')} m · gate ${race.rush.k + 1}`
-      : race.free
-        ? world.fly
-          ? `Height ${Math.round(player.y)} m`
-          : world.def.name
-        : world.fly
-          ? `Ring ${Math.min(player.ring + 1, world.rings.length)}/${world.rings.length} · ${formatTime(Math.max(0, t) + race.pen)}`
-          : `Lap ${clamp(Math.floor(player.prog / world.M) + 1, 1, lapCount())}/${lapCount()} · ${formatTime(Math.max(0, t))}`
-  );
+  setText($('sub'), statusLine(t));
   mapPen.clearRect(0, 0, 300, 300);
   mapPen.drawImage(mapPicture, 0, 0);
   for (const e of drivers.slice().sort((a, b) => (a === player) - (b === player))) {
@@ -156,7 +166,7 @@ function updateHud(dt, t) {
     $('comboB').style.transform = `scaleX(${clamp(run.ct / 5, 0, 1)})`;
   }
   let nn = null;
-  if (!world.fly) {
+  if (!player.free) {
     let bd = 1e9;
     for (const c of world.notes) {
       let d = c.at - player.idx;
@@ -184,14 +194,17 @@ function updateHud(dt, t) {
     );
     setText($('noteT'), nn.hair ? 'Hairpin' : (nn.left ? 'Left ' : 'Right ') + nn.grade);
   }
-  if (!world.fly && !race.free && player.off > 30) {
+  if (!player.free && !race.free && player.off > 30 * world.wide) {
     showMessage(isTouch ? 'Off course! Tap ↺ to return' : 'Off course. Press R to return', 0.3);
   }
-  if (world.fly) {
+  if (player.free) {
+    // The next ring is white. On the last lap, rings that you have passed disappear.
+    const ringCount = world.rings.length;
+    const next = player.ring % ringCount;
+    const moreLaps = race.free || race.rush || player.ring < ringCount * (lapCount() - 1);
     world.ringMesh.forEach((m, i) => {
-      const nx = player.ring % world.rings.length;
-      m.material = i === nx ? world.nextMat : world.ringMat;
-      m.visible = race.free || i >= nx;
+      m.material = i === next ? world.nextMat : world.ringMat;
+      m.visible = moreLaps || i >= next;
     });
   }
 }
@@ -207,9 +220,9 @@ function updateNameTags() {
       e.tag.textContent = e.name;
       $('tags').append(e.tag);
     }
-    tempVector.set(e.x, e.y + (world.fly ? 5 : 2.1), e.z).project(camera);
+    tempVector.set(e.x, e.y + (world.fly ? 5 : e.free ? 3.4 : 2.1), e.z).project(camera);
     const d = Math.hypot(e.x - camera.position.x, e.z - camera.position.z);
-    const vis = tempVector.z < 1 && d < (world.fly ? 900 : 130);
+    const vis = tempVector.z < 1 && d < (world.fly ? 900 : world.water ? 220 : 130);
     e.tag.style.display = vis ? '' : 'none';
     if (vis) {
       e.tag.style.transform = `translate(${(tempVector.x * 0.5 + 0.5) * screenW}px,${(-tempVector.y * 0.5 + 0.5) * screenH}px) translate(-50%,-100%)`;

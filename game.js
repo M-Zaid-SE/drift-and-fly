@@ -20,15 +20,16 @@ async function loadWorld(worldIndex, lightIndex, note = true) {
     if (world) {
       world.dispose();
     }
-    // THE LANDSCAPE IS MADE HERE: Stage for driving, FlightWorld for flying.
-    world = worldIndex < STAGES.length ? new Stage(worldIndex, assets) : new FlightWorld(worldIndex, assets);
+    // THE LANDSCAPE IS MADE HERE: Stage for driving, FlightWorld for flying, WaterWorld for the sea.
+    world = buildWorld(worldIndex, assets);
     extras = new CourseExtras.Extras(world);
     scene.add(world.group);
     shaderValues.uTc.value.set(1e6, 1e6);
     printsNeedClear = true;
+    ripples.clear();
     camera.near = world.fly ? 1 : 0.3;
     camera.far = world.fly ? 7000 : 3200;
-    const shadowReach = world.fly ? 90 : 48;
+    const shadowReach = shadowSize();
     const shadowCamera = sun.shadow.camera;
     shadowCamera.left = shadowCamera.bottom = -shadowReach;
     shadowCamera.right = shadowCamera.top = shadowReach;
@@ -49,6 +50,9 @@ async function loadWorld(worldIndex, lightIndex, note = true) {
   loading(false);
 }
 
+// How far the sharp shadows reach, in metres. Big open worlds need more.
+const shadowSize = () => (world.fly ? 90 : world.water ? 60 : 48);
+
 // Shows or hides the loading picture.
 function loading(b, s, i) {
   if (i != null) {
@@ -68,19 +72,26 @@ let previewRide = null;
 // Puts your chosen vehicle behind the start screen.
 function showPreview() {
   removeAllDrivers();
+  clearWeapons();
   extras.reset();
-  const kind = world.fly ? 'plane' : 'car';
+  const kind = previewRide ? previewRide.k : fitKind();
   player = createDriver({
     id: 'me',
     name: settings.nick,
-    type: previewRide && previewRide.k === kind ? previewRide.i : settings[kind],
+    kind,
+    type: previewRide ? previewRide.i : settings[kind],
     col: previewPaint ?? settings.col,
+    weapon: settings.weapon,
     num: 7,
     own: true,
     human: true
   });
-  placeOnGrid(player, 0);
-  if (world.fly) {
+  // At sea we start a bit further back, so that the start towers do not hide the view.
+  placeOnGrid(player, world.water ? 10 : 0);
+  if (world.water) {
+    world.showRings(kind === 'sub');
+  }
+  if (player.free) {
     player.v = 0;
   } else {
     player.sf = null;
@@ -91,21 +102,25 @@ function showPreview() {
 // ---------- race flow ----------
 // Adds the computer drivers. sk makes some a little better than others.
 function addBots(go, from) {
+  const kind = go.k || player.kind;
   for (let i = 0; i < go.a; i++) {
     const r = seededRandom(i * 91 + 5);
     const e = createDriver({
       id: 'bot' + i,
       bot: i,
       name: NAMES[i % NAMES.length],
-      type: world.fly ? (race.mp ? i % 3 : settings.plane) : i % 3,
+      // Rivals drive the same kind as you. Aircraft and submarines get the same model too, to keep it fair.
+      kind,
+      type: player.free && !race.mp ? player.type : i % 3,
       col: (settings.col + 1 + i) % PAINTS.length,
       num: 11 + i * 9,
+      weapon: RIVAL_WEAPONS[go.d][i % RIVAL_WEAPONS[go.d].length],
       sk: (r() - 0.5) * 0.09,
       sd: i % 2,
       own: true
     });
     placeOnGrid(e, from + i);
-    e.lane = (r() - 0.5) * (world.fly ? 26 : 6);
+    e.lane = (r() - 0.5) * (world.fly ? 26 : 6 * world.wide);
     e.cl = null;
     e.cl = undefined;
   }
@@ -131,6 +146,8 @@ async function startRace(go, startTime) {
     free: go.m === 1,
     rush: null,
     t0: startTime,
+    laps: [],
+    lapStart: 0,
     pen: 0,
     last: 9,
     over: false,
@@ -147,13 +164,21 @@ async function startRace(go, startTime) {
   player = createDriver({
     id: myId,
     name: settings.nick,
-    type: go.veh ?? (world.fly ? settings.plane : settings.car),
+    kind: go.veh == null ? fitKind() : go.k,
+    type: go.veh ?? settings[settings.kind],
     col: settings.col,
+    weapon: settings.weapon,
     num: 7,
     own: true,
     human: true
   });
   placeOnGrid(player, slot);
+  if (world.water) {
+    world.showRings(player.free);
+  }
+  if (world.setLights) {
+    world.setLights(0);
+  }
   addBots(go, grid.length);
   // Rush: spread the rivals out along the course.
   if (go.m === 2) {
@@ -162,12 +187,12 @@ async function startRace(go, startTime) {
       if (e.bot == null) {
         return;
       }
-      const i = ((e.bot + 1) * (world.fly ? 14 : 34)) % world.M;
+      const i = ((e.bot + 1) * (player.free ? 14 : 34)) % world.M;
       const a = world.yaw[i];
-      const o = e.bot % 2 ? 2.8 : -2.8;
+      const o = (e.bot % 2 ? 2.8 : -2.8) * world.wide;
       e.x = world.px[i] + Math.cos(a) * o;
       e.z = world.pz[i] - Math.sin(a) * o;
-      e.y = world.fly ? world.py[i] : world.ground(e.x, e.z);
+      e.y = e.free ? world.py[i] : world.ground(e.x, e.z);
       e.yaw = a;
       e.idx = i;
       e.prog = e.s = i;
@@ -196,12 +221,17 @@ async function startRace(go, startTime) {
     }
     moveTraffic(0);
   }
-  bestT = store.get('best.' + go.s + '.' + (world.fly ? 1 : go.l), null);
+  bestT = store.get(bestKey(), null);
   show(null);
   printsNeedClear = true;
   camSnap = true;
   camMode = camMode === 2 ? 0 : camMode;
+  emptyUntil = 0;
+  placeItemBoxes();
+  drivers.forEach(driver => driver.mount.forEach(mesh => (mesh.visible = weaponsOn())));
   setTouchButtons();
+  $('hp').hidden = !weaponsOn();
+  $('lock').hidden = true;
   sound.start();
   lastTime = performance.now();
 }
@@ -216,6 +246,7 @@ const startSolo = () =>
       a: settings.m === 1 ? 0 : settings.m === 2 ? 4 : settings.a,
       d: settings.m === 2 ? 0 : settings.d,
       m: settings.m,
+      w: settings.arms,
       grid: ['me']
     },
     performance.now() + 3600
@@ -223,13 +254,39 @@ const startSolo = () =>
 
 const playAgain = () => (race.go && race.go.daily ? startDaily() : startSolo());
 
+// Today's challenge uses a different kind of ride from day to day.
+const dailyKind = d => {
+  const kinds = kindsForWorld(d.s);
+  return kinds[d.turn % kinds.length];
+};
+
 function startDaily() {
   const d = saveFile.daily(WORLDS.length);
   return startRace(
-    { s: d.s, t: d.t, l: 1, a: 4, d: 0, m: 2, veh: d.veh, daily: 1, grid: ['me'] },
+    {
+      s: d.s,
+      t: d.t,
+      l: 1,
+      a: 4,
+      d: 0,
+      m: 2,
+      k: dailyKind(d),
+      w: settings.arms,
+      veh: d.veh,
+      daily: 1,
+      grid: ['me']
+    },
     performance.now() + 3600
   );
 }
+
+// Where your best time is saved: one for each world, number of laps and kind of ride.
+const bestKey = () =>
+  'best.' +
+  race.go.s +
+  '.' +
+  lapCount() +
+  (player.kind === 'car' || player.kind === 'plane' ? '' : '.' + player.kind);
 
 // Milliseconds since the start. Below 0 during the countdown.
 const raceClock = () => performance.now() - race.t0;
@@ -239,10 +296,9 @@ function finishRace(time) {
   player.fin = time + race.pen;
   race.over = true;
   sound.beep(660, 0.5);
-  const k = 'best.' + race.go.s + '.' + lapCount();
   race.pb = !race.rush && (!bestT || player.fin < bestT);
   if (race.pb) {
-    store.set(k, player.fin);
+    store.set(bestKey(), player.fin);
   }
   race.pay = null;
   if (race.rush) {
@@ -316,7 +372,7 @@ function payCoins(p, field) {
     .sort((a, b) => !!b.ok - !!a.ok || b.n / b.goal - a.n / a.goal)
     .slice(0, 1);
   if (g) {
-    const nm = (g.k === 'car' ? CARS : PLANES)[g.i]?.name;
+    const nm = (RIDES[g.k] || WEAPONS)[g.i]?.name;
     if (nm) {
       const c = saveFile.P.coins;
       const r = missionRow({
@@ -362,7 +418,8 @@ function showResults() {
   } else {
     $('resN').textContent =
       `${world.def.name}, ${formatTime(player.fin)}. ` +
-      (race.pb ? 'That’s your best time here.' : `Your best here is ${formatTime(bestT)}.`);
+      (race.pb ? 'That’s your best time here.' : `Your best here is ${formatTime(bestT)}.`) +
+      (race.laps.length > 1 ? ` Fastest lap ${formatTime(Math.min(...race.laps))}.` : '');
     const rows = o.map((e, i) => ({ n: i + 1, e, r: e.fin != null ? formatTime(e.fin) : 'Racing' }));
     const cut = rows.length > 3 ? (p <= 3 ? rows.slice(0, 3) : [rows[0], rows[p - 2], rows[p - 1]]) : rows;
     fillResultList($('resL'), cut);
@@ -408,19 +465,36 @@ function updateGame(dt) {
       race.last = countdown;
       showMessage(String(countdown), 1, false);
       sound.beep(440, 0.18);
+      // The red start lights on the F1 tracks: two more each second.
+      if (world.setLights) {
+        world.setLights((4 - countdown) * 2 - 1);
+      }
     }
     if (time >= 0 && race.last !== 0) {
       race.last = 0;
       if (time < 1500) {
-        showMessage(race.free ? (world.fly ? 'Fly' : 'Drive') : 'Go', 0.9, false);
+        showMessage(
+          race.free ? { boat: 'Go', sub: 'Dive', plane: 'Fly', heli: 'Fly' }[player.kind] || 'Drive' : 'Go',
+          0.9,
+          false
+        );
         sound.beep(880, 0.5);
+      }
+      if (world.setLights) {
+        world.setLights(0);
       }
     }
     readControls(dt);
     {
       // Boost: needs the button and something in the boost bar.
-      const w = world.fly ? controls.hb : controls.nos;
-      player.nos = time >= 0 && player.fin == null && w && run.nos > (player.nos ? 0 : 0.06) ? 1 : 0;
+      player.nos =
+        time >= 0 &&
+        player.fin == null &&
+        !(player.stun > 0) &&
+        controls.nos &&
+        run.nos > (player.nos ? 0 : 0.06)
+          ? 1
+          : 0;
       if (player.nos && !run.was) {
         sound.whoosh();
       }
@@ -437,27 +511,23 @@ function updateGame(dt) {
             continue;
           }
           if (driver.bot != null) {
-            if (driver.fin != null && !world.fly) {
+            if (driver.fin != null && !driver.free) {
               driver.boost = 1;
             }
             // A rival.
-            world.fly ? flyRivalPlane(driver, smallDt) : driveRivalCar(driver, smallDt);
+            driver.stun > 0 && !driver.free ? moveCar(driver, STUNNED, smallDt) : moveRival(driver, smallDt);
           } else if (driver.fin != null) {
-            world.fly
-              ? flyRivalPlane(
-                  ((driver.s = driver.s > 0 ? driver.s : driver.prog),
-                  (driver.sk = driver.sk || 0),
-                  (driver.sd = driver.sd || 0),
-                  driver),
-                  smallDt
-                )
-              : driveRivalCar(((driver.sk = -0.2), driver), smallDt);
+            // You have finished: the computer drives on for you.
+            driver.s = driver.s > 0 ? driver.s : driver.prog;
+            driver.sk = driver.free ? 0 : -0.2;
+            driver.sd = driver.sd || 0;
+            moveRival(driver, smallDt);
           } else {
             // You.
-            world.fly ? movePlane(driver, controls, smallDt) : moveCar(driver, controls, smallDt);
+            moveRide(driver, driver.stun > 0 ? STUNNED : controls, smallDt);
           }
         }
-      } else if (world.fly) {
+      } else if (player.free) {
         for (const driver of drivers) {
           if (driver.own) {
             driver.y += Math.sin(performance.now() / 500 + driver.lane) * 0.004;
@@ -485,22 +555,32 @@ function updateGame(dt) {
       race.rt = 0.5;
       showResults();
     }
-    if (time < 0 && !world.fly) {
-      player.thr = controls.gas;
+    if (time < 0) {
+      // While you wait you can rev the engine. With automatic gas it revs by itself: vroom, vroom.
+      player.thr =
+        isTouch && settings.gas && !player.free ? (Math.sin(time / 170) > 0 ? 1 : 0) : controls.gas;
     }
-  } else if (player && !world.fly) {
+  } else if (player && player.kind === 'sub') {
+    // The submarine floats at the surface behind the start screen.
+    player.y = waveHeight(player.x, player.z) - 0.35;
+    player.thr = 0;
+  } else if (player && !player.free) {
     player.y = world.ground(player.x, player.z);
     const f = world.ground(player.x + Math.sin(player.yaw) * 1.25, player.z + Math.cos(player.yaw) * 1.25);
     const b = world.ground(player.x - Math.sin(player.yaw) * 1.25, player.z - Math.cos(player.yaw) * 1.25);
     player.pitch = Math.atan2(f - b, 2.5);
   } else if (player) {
-    player.roll = Math.sin(shaderValues.uTime.value * 0.6) * 0.12;
+    player.roll = Math.sin(shaderValues.uTime.value * 0.6) * (player.kind === 'heli' ? 0.04 : 0.12);
     player.thr = 0.3;
   }
   for (const driver of drivers) {
     drawDriver(driver, dt);
   }
   moveCamera(dt);
+  if (live) {
+    updateWeapons(dt, time);
+  }
+  updateWater(dt);
   movePuffs(dt);
   post.uFlash.value = Math.max(0, post.uFlash.value - dt * 2);
   if (live) {
@@ -522,7 +602,7 @@ function updateGame(dt) {
   if (player) {
     // The sun and its shadows follow you, and so do the headlights.
     const d = world.fly ? 300 : 110;
-    const tx = ((2 * (world.fly ? 90 : 48)) / sun.shadow.mapSize.x) * 4;
+    const tx = ((2 * shadowSize()) / sun.shadow.mapSize.x) * 4;
     const ahead = world.fly ? 30 : 20;
     const x = Math.round((player.x + Math.sin(player.yaw) * ahead) / tx) * tx;
     const z = Math.round((player.z + Math.cos(player.yaw) * ahead) / tx) * tx;
@@ -540,13 +620,13 @@ function updateGame(dt) {
   }
   flakeValues.uCam.value.copy(camera.position);
   // Weather: 0 = snow, 1 = rain, -1 = none.
-  const w = { snow: 0, mud: 1, city: -1, fly: -1 }[world.theme];
-  snowfall.visible = !!effects.parts.value && w >= 0;
+  const w = { snow: 0, mud: 1, ice: 0 }[world.water ? world.def.kind : world.theme] ?? -1;
+  snowfall.visible = !!effects.parts.value && w >= 0 && !underWater;
   flakeValues.uRain.value = Math.max(0, w);
   litColor(w === 1 ? [0.75, 0.8, 0.85] : [1, 1, 1]);
   flakeValues.uC.value.set(litResult[0], litResult[1], litResult[2]).multiplyScalar(1.15);
   pixelsPerMetre.value = sceneTarget.height / (2 * Math.tan((camera.fov * Math.PI) / 360));
-  if (player && !world.fly) {
+  if (player && !world.fly && !world.water) {
     drawPrints(player.x, player.z);
   } else {
     printCount = 0;

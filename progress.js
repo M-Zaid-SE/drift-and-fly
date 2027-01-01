@@ -4,8 +4,19 @@
 'use strict';
 
 const GAME_NAME = 'Drift & Fly'; // change the game's name here (and in index.html's <title> and manifest.json)
-// What things cost in coins. The numbers on the left are positions in the lists in vehicles.js, counted from 0.
-const PRICES = { car: { 3: 1500, 4: 3500 }, plane: { 3: 2500 }, paint: { 8: 300, 9: 500, 10: 900 } };
+// What things cost in coins. The numbers on the left are positions in the lists, counted from 0.
+// Rides that are not here are free. Cars and planes are in vehicles.js, the other rides in rides.js.
+const PRICES = {
+  car: { 3: 1500, 4: 3500 },
+  bike: { 3: 2200 },
+  f1: { 2: 4000 },
+  boat: { 2: 2400 },
+  sub: { 2: 2600 },
+  plane: { 3: 2500 },
+  heli: { 2: 2800 },
+  weapon: { 1: 500, 2: 900, 3: 1600, 4: 2600, 5: 4500 },
+  paint: { 8: 300, 9: 500, 10: 900 }
+};
 // Coins for the daily gift, day by day. After the last one it starts over.
 const GIFTS = [100, 150, 200, 250, 300, 400, 700];
 
@@ -22,7 +33,9 @@ const MISSIONS = [
   ['podium', 2, 'Finish in the top 3, # times'],
   ['skim', 15, 'Fly low for # seconds', 'plane'],
   ['pass', 8, 'Overtake # rivals'],
-  ['boost', 10, 'Boost for # seconds']
+  ['boost', 10, 'Boost for # seconds'],
+  ['hits', 6, 'Hit rivals # times'],
+  ['wrecks', 2, 'Wreck # rivals']
 ];
 
 // Creates the save file and all the functions that change it. io loads and saves it in the browser.
@@ -43,6 +56,10 @@ function makeProgress(io, today) {
     },
     io.get()
   );
+  // Older save files do not know the newer kinds of ride yet.
+  for (const kind in PRICES) {
+    P.own[kind] = P.own[kind] || [];
+  }
   const save = () => io.set(P);
   // Keeps three missions going. Each time the list starts over, the missions get harder and pay more.
   const fill = () => {
@@ -102,12 +119,21 @@ function makeProgress(io, today) {
       if (P.daily.day !== d) {
         P.daily = { day: d, cp: 0, won: false };
       }
-      return { s, t: (d * 5) % 3, veh: (d * 11) % 3, goal: 8, pay: 250, cp: P.daily.cp, won: P.daily.won };
+      return {
+        s,
+        t: (d * 5) % 3,
+        veh: (d * 11) % 3,
+        turn: d,
+        goal: 8,
+        pay: 250,
+        cp: P.daily.cp,
+        won: P.daily.won
+      };
     },
     // the closest thing the player can afford next
     goal() {
       const o = [];
-      for (const k of ['car', 'plane', 'paint']) {
+      for (const k in PRICES) {
         for (const i in PRICES[k]) {
           if (!P.own[k].includes(+i)) {
             o.push({ k, i: +i, c: PRICES[k][i] });

@@ -1,6 +1,7 @@
-// HOW EVERYTHING MOVES: cars, planes, rivals and traffic. CRASHES are here too:
-//   bounceOff()       a car hits a tree, rock, house or another car
-//   movePlane()       the part marked CRASH: a plane hits the ground or a rock tower
+// HOW EVERYTHING MOVES: cars, motorcycles, F1 cars, boats, planes, rivals and traffic.
+// Submarines and helicopters are in moves.js. CRASHES are here too:
+//   bounceOff()       a car, motorcycle or boat hits a tree, rock, house, beach or another car
+//   crashAircraft()   a plane or helicopter hits the ground or a rock tower
 //   checkCarCrashes() cars hit each other
 //   putBackOnCourse() puts you back after a crash or if you leave the map
 //
@@ -33,6 +34,8 @@ function createDriver(options) {
     x: 0, // position: x and z on the map, y is height
     y: 0,
     z: 0,
+    kind: 'car', // car, bike, f1, boat, sub, plane or heli (the lists in rides.js)
+    type: 0, // which one in that list
     yaw: 0, // direction it points
     pitch: 0, // nose up or down
     roll: 0, // leaning to the side
@@ -53,25 +56,34 @@ function createDriver(options) {
     shake: 0, // camera shake after a crash, 0 to 1
     off: 0, // metres from the middle of the course
     ring: 0, // next ring to fly through
+    lap: 0, // laps finished
     fin: null, // finish time
     vp: 0,
     vr: 0,
     ...options
   };
-  const fly = world.fly;
-  driver.type = clamp(driver.type | 0, 0, (fly ? PLANES : CARS).length - 1);
+  // A ride that does not fit this world is swapped for one that does.
+  const allowed = kindsForWorld(world.index);
+  if (!allowed.includes(driver.kind)) {
+    driver.kind = allowed[0];
+  }
+  driver.type = clamp(driver.type | 0, 0, RIDES[driver.kind].length - 1);
+  // The speeds of this ride, from the lists in vehicles.js and rides.js.
+  driver.model = RIDES[driver.kind][driver.type];
+  // free = it can go up and down by itself: planes, helicopters and submarines.
+  driver.free = MOVES[driver.kind] === 'air' || MOVES[driver.kind] === 'deep';
   driver.col = clamp(driver.col | 0, 0, PAINTS.length - 1);
-  driver.mod = fly
-    ? Vehicles.plane(driver.type, PAINTS[driver.col], driver.num)
-    : Vehicles.car(driver.type, PAINTS[driver.col], driver.num);
-  if (!fly) {
+  driver.mod = Vehicles.build(driver.kind, driver.type, PAINTS[driver.col], driver.num);
+  if (driver.mod.paint) {
     driver.mod.paint.userData.cD.value.set(DIRT_COLORS[world.theme]);
-    driver.mod.paint.userData.uDirt.value = world.theme === 'city' ? 0 : world.theme === 'mud' ? 1.25 : 0.8;
-  } else {
+    driver.mod.paint.userData.uDirt.value = { snow: 0.8, mud: 1.25 }[world.theme] || 0;
+  }
+  if (driver.kind === 'plane') {
     driver.tr = [new Trail(), new Trail()];
   }
   scene.add(driver.mod.g);
   drivers.push(driver);
+  armDriver(driver, clamp(driver.weapon | 0, 0, WEAPONS.length - 1));
   return driver;
 }
 
@@ -96,20 +108,22 @@ function removeAllDrivers() {
 // Puts a driver in a start position behind the start line.
 function placeOnGrid(driver, slot) {
   const pointCount = world.M;
-  const back = world.fly ? 3 + Math.floor(slot / 2) * 3 : 4 + slot * 3.2;
+  const long = driver.kind === 'boat' || driver.kind === 'f1';
+  const back = driver.free ? 3 + Math.floor(slot / 2) * 3 : 4 + slot * (long ? 4.2 : 3.2);
   const point = ((Math.round(-back) % pointCount) + pointCount) % pointCount;
-  const sideOffset = (slot % 2 ? -1 : 1) * (world.fly ? 11 : 2.6);
+  const sideOffset = (slot % 2 ? -1 : 1) * ({ plane: 11, heli: 9, sub: 4, boat: 4 }[driver.kind] || 2.6);
   const courseYaw = world.yaw[point];
   driver.x = world.px[point] + Math.cos(courseYaw) * sideOffset;
   driver.z = world.pz[point] - Math.sin(courseYaw) * sideOffset;
-  driver.y = world.fly ? world.py[point] : world.ground(driver.x, driver.z);
+  driver.y = driver.free ? world.py[point] : world.ground(driver.x, driver.z);
   driver.yaw = courseYaw;
   driver.idx = point;
   driver.prog = point - pointCount;
   driver.pitch = driver.roll = 0;
   driver.vx = driver.vz = driver.vy = 0;
-  driver.v = world.fly ? PLANES[driver.type].v * 0.8 : 0;
+  driver.v = driver.kind === 'plane' ? driver.model.v * 0.8 : 0;
   driver.lane = sideOffset;
+  driver.lap = 0;
   driver.s = point - pointCount;
 }
 
@@ -140,15 +154,20 @@ function updateProgress(driver) {
 }
 
 // What you are pressing right now (filled in by readControls in controls.js):
-// st = steer, up = climb or dive, gas, br = brake, hb = drift, nos = boost
-const controls = { st: 0, up: 0, gas: 0, br: 0, hb: 0, nos: 0 };
+// st = steer, up = climb or dive, gas, br = brake, hb = drift, nos = boost, fire
+const controls = { st: 0, up: 0, gas: 0, br: 0, hb: 0, nos: 0, fire: 0 };
 
-// MOVES A CAR one small step. Rivals use this too, so they follow the same rules as you.
+// MOVES A CAR, MOTORCYCLE, F1 CAR OR BOAT one small step. Rivals use this too, so they follow the same rules as you.
 // 1 turn, 2 slide, 3 gas and brake, 4 move, 5 follow the ground, 6 crash check.
 function moveCar(car, input, dt) {
-  const model = CARS[car.type];
+  const model = car.model;
+  const boat = car.kind === 'boat';
   const surface = world.surface(car.x, car.z);
-  const grip = surface.mu * model.grip;
+  let grip = surface.mu * model.grip;
+  if (car.kind === 'f1') {
+    // F1 wings press the car down: the faster it goes, the better it holds the road. Off the road that is no help.
+    grip *= surface.drag ? 0.6 : 1 + Math.min(0.35, Math.abs(car.v) / 260);
+  }
   const sinYaw = Math.sin(car.yaw);
   const cosYaw = Math.cos(car.yaw);
   // Split the speed into forward and sideways. Sideways speed is what makes a drift.
@@ -167,7 +186,8 @@ function moveCar(car, input, dt) {
       (forwardSpeed < -0.5 ? -1 : 1);
     car.yr += (turnRate - car.yr) * (1 - Math.exp(-dt * (input.hb ? 5 : 7.5 * Math.min(1, grip + 0.1))));
     // 2. SLIDE. Grip stops the sideways speed. The drift button cuts it from 4.3 to 1.0, so the car slides.
-    const sideGrip = (input.hb ? 1.0 : 4.3) * grip;
+    // Boats always slide a bit, because water does not hold them like a road.
+    const sideGrip = (input.hb ? 1.0 : 4.3) * grip * (boat ? 0.42 : 1);
     const oldSideSpeed = Math.abs(sideSpeed);
     sideSpeed *= Math.exp(-sideGrip * dt);
     forwardSpeed +=
@@ -192,7 +212,7 @@ function moveCar(car, input, dt) {
     if (input.br > 0) {
       acceleration +=
         forwardSpeed > 0.6
-          ? -input.br * 25 * (0.35 + 0.65 * Math.min(1, grip))
+          ? -input.br * (boat ? 13 : 25) * (0.35 + 0.65 * Math.min(1.5, grip))
           : -input.br * 7 * (1 - Math.min(1, -forwardSpeed / 9));
     }
     if (input.hb) {
@@ -218,8 +238,9 @@ function moveCar(car, input, dt) {
   car.brake = input.br;
   car.thr = input.gas;
   // 5. FOLLOW THE GROUND. Ask for the height under the front, back, right and left of the car.
-  const noseX = newSinYaw * 1.25;
-  const noseZ = newCosYaw * 1.25;
+  const halfLength = boat ? 2.4 : 1.25;
+  const noseX = newSinYaw * halfLength;
+  const noseZ = newCosYaw * halfLength;
   const rightX = -newCosYaw * 0.78;
   const rightZ = newSinYaw * 0.78;
   const groundFront = world.ground(car.x + noseX, car.z + noseZ);
@@ -237,31 +258,33 @@ function moveCar(car, input, dt) {
       car.shake = Math.min(1, -car.vy / 14);
       car.land = 0.2;
     }
-    newY += (groundY - newY) * Math.min(1, dt * 26);
-    if (newY < groundY - 0.12) {
-      newY = groundY - 0.12;
+    // A road stops the fall at once. Water is soft, so a boat sinks in a little and comes back up.
+    newY += (groundY - newY) * Math.min(1, dt * (boat ? 9 : 26));
+    const sink = boat ? 0.7 : 0.12;
+    if (newY < groundY - sink) {
+      newY = groundY - sink;
     }
     car.vy = clamp((newY - oldY) / dt, -14, 11);
     car.air = false;
   } else {
     // Off the ground, for example after a ramp or the top of a hill.
-    car.air = newY > groundY + 0.16;
+    car.air = newY > groundY + (boat ? 0.45 : 0.16);
   }
   car.y = newY;
   if (!car.air) {
     // Tilt the car to match the ground.
     const ease = 1 - Math.exp(-dt * 13);
-    car.pitch += (Math.atan2(groundFront - groundBack, 2.5) - car.pitch) * ease;
+    car.pitch += (Math.atan2(groundFront - groundBack, halfLength * 2) - car.pitch) * ease;
     car.roll += (Math.atan2(groundLeft - groundRight, 1.56) - car.roll) * ease;
   }
   car.spin += (forwardSpeed * dt) / 0.35;
   // 6. CRASH CHECK against trees, rocks, lamps and houses. 1.05 = size of the car. 0.35 = how much it bounces.
-  const hit = world.hits(car.x, car.z, 1.05);
+  const hit = world.hits(car.x, car.z, { bike: 0.6, boat: 1.5 }[car.kind] || 1.05);
   if (hit) {
     bounceOff(car, hit[0], hit[1], hit[2], 0.35);
   }
-  // EDGE OF THE MAP: more than 368 metres from the middle puts you back on the road.
-  if (Math.max(Math.abs(car.x), Math.abs(car.z)) > 368) {
+  // EDGE OF THE MAP: too far from the middle puts you back on the road (368 metres in the driving worlds).
+  if (Math.max(Math.abs(car.x), Math.abs(car.z)) > world.edge) {
     putBackOnCourse(car);
   }
   updateProgress(car);
@@ -300,9 +323,9 @@ function putBackOnCourse(driver) {
   driver.z = world.pz[point];
   driver.yaw = courseYaw;
   driver.pitch = driver.roll = driver.yr = driver.vy = 0;
-  if (world.fly) {
+  if (driver.free) {
     driver.y = world.py[point];
-    driver.v = PLANES[driver.type].v * 0.75;
+    driver.v = driver.model.v * 0.75;
   } else {
     driver.y = world.ground(driver.x, driver.z) + 0.4;
     driver.vx = Math.sin(courseYaw) * 4;
@@ -316,9 +339,37 @@ function putBackOnCourse(driver) {
   }
 }
 
+// A plane or helicopter CRASHES: smoke, sound, and back on the course.
+function crashAircraft(aircraft) {
+  const groundY = world.ground(aircraft.x, aircraft.z);
+  // 40 puffs fly out: white over water, brown over land.
+  for (let i = 0; i < 40; i++) {
+    addPuff(
+      aircraft.x,
+      aircraft.y,
+      aircraft.z,
+      (Math.random() - 0.5) * 40,
+      Math.random() * 30,
+      (Math.random() - 0.5) * 40,
+      7,
+      1.3,
+      0.8,
+      10,
+      groundY < 0.5 ? [0.8, 0.88, 0.95] : [0.4, 0.33, 0.28]
+    );
+  }
+  if (aircraft === player) {
+    // Crash sound, camera shake, and "Crashed" on the screen for 1.2 seconds.
+    sound.hit(25);
+    aircraft.shake = 1;
+    showMessage('Crashed', 1.2);
+  }
+  putBackOnCourse(aircraft);
+}
+
 // MOVES A PLANE one small step. 1 lean and climb, 2 speed, 3 move, 4 height limit, 5 crash check.
 function movePlane(plane, input, dt) {
-  const model = PLANES[plane.type];
+  const model = plane.model;
   // 1. LEAN AND CLIMB. Steering leans the plane, and leaning turns it. Up and down tilt the nose.
   // 1.18 is the biggest lean (about 68 degrees) and 0.82 the steepest climb or dive (about 47 degrees).
   plane.steer += (input.st - plane.steer) * (1 - Math.exp(-dt * 7));
@@ -349,38 +400,17 @@ function movePlane(plane, input, dt) {
   // 5. CRASH: lower than 1.1 metres above the ground or sea, or into a rock tower.
   const groundY = world.ground(plane.x, plane.z);
   if (plane.y < groundY + 1.1 || world.hits(plane.x, plane.z, 2, plane.y)) {
-    // 40 puffs fly out: white over water, brown over land.
-    for (let i = 0; i < 40; i++) {
-      addPuff(
-        plane.x,
-        plane.y,
-        plane.z,
-        (Math.random() - 0.5) * 40,
-        Math.random() * 30,
-        (Math.random() - 0.5) * 40,
-        7,
-        1.3,
-        0.8,
-        10,
-        groundY < 0.5 ? [0.8, 0.88, 0.95] : [0.4, 0.33, 0.28]
-      );
-    }
-    if (plane === player) {
-      // Crash sound, camera shake, and "Crashed" on the screen for 1.2 seconds.
-      sound.hit(25);
-      plane.shake = 1;
-      showMessage('Crashed', 1.2);
-    }
-    putBackOnCourse(plane);
+    crashAircraft(plane);
   }
   // EDGE OF THE MAP: more than 3100 metres from the middle puts you back on course.
-  if (Math.max(Math.abs(plane.x), Math.abs(plane.z)) > 3100) {
+  if (Math.max(Math.abs(plane.x), Math.abs(plane.z)) > world.edge) {
     putBackOnCourse(plane);
   }
 }
 
-// Did the plane just pass its next ring, and did it go through?
-function checkRings(plane) {
+// Did the plane, helicopter or submarine just pass its next ring, and did it go through?
+// through = how close to the middle counts, in metres. bullseye = the same for a perfect hit.
+function checkRings(plane, through = 21, bullseye = 7) {
   const ringCount = world.rings.length;
   const ringPoint = world.rings[plane.ring % ringCount];
   const ringYaw = world.yaw[ringPoint];
@@ -392,16 +422,15 @@ function checkRings(plane) {
       fromRingX * Math.cos(ringYaw) - fromRingZ * Math.sin(ringYaw),
       plane.y - world.py[ringPoint]
     );
-    if (missDistance < 260) {
+    if (missDistance < through * 12) {
       plane.ring++;
       if (plane === player) {
-        // Within 21 metres of the centre counts as through. Within 7 metres is a bullseye.
-        if (missDistance < 21) {
+        if (missDistance < through) {
           sound.beep(880, 0.12);
-          plane.v += 12;
+          plane.v += plane.model.v * 0.11;
           run.r.ring++;
           run.streak = (run.streak || 0) + 1;
-          if (missDistance < 7) {
+          if (missDistance < bullseye) {
             award('Bullseye', 120, 0.16);
           } else if (run.streak % 5 === 0) {
             award(run.streak + ' rings in a row', 140, 0.16);
@@ -431,7 +460,13 @@ function driveRivalCar(rival, dt) {
   const pointCount = world.M;
   const speed = Math.hypot(rival.vx, rival.vz);
   // How fast they dare to drive: easy 66%, medium 87%, hard 100%.
-  const skill = [0.66, 0.87, 1.0][race.go.d] + rival.sk;
+  let skill = [0.66, 0.87, 1.0][race.go.d] + rival.sk;
+  if (rival.kind === 'f1') {
+    // F1 cars hold the road better, so their drivers can take the bends faster.
+    skill *= Math.sqrt(rival.model.grip) * 0.98;
+  }
+  // The water course is twice as wide as a road.
+  const wide = world.wide;
   const lookAhead = Math.round(3 + speed * 0.34);
   let wantedLane = rival.lane;
   // Change lane for traffic, and then for slower drivers ahead.
@@ -442,15 +477,15 @@ function driveRivalCar(rival, dt) {
     }
   }
   for (const o of drivers) {
-    if (o !== rival) {
+    if (o !== rival && !o.free) {
       const metresAhead = (o.prog - rival.prog) * world.ds;
       if (
         metresAhead > 0 &&
-        metresAhead < 9 &&
-        Math.abs((o.cl ?? 0) - rival.cl) < 1.9 &&
+        metresAhead < 9 * wide &&
+        Math.abs((o.cl ?? 0) - rival.cl) < 1.9 * wide &&
         Math.hypot(o.vx, o.vz) < speed
       ) {
-        wantedLane = clamp((o.cl ?? 0) + (rival.sd ? 3 : -3), -4, 4);
+        wantedLane = clamp((o.cl ?? 0) + (rival.sd ? 3 : -3) * wide, -4 * wide, 4 * wide);
       }
     }
   }
@@ -459,7 +494,7 @@ function driveRivalCar(rival, dt) {
   const aimPoint = (rival.idx + lookAhead) % pointCount;
   const courseYaw = world.yaw[aimPoint];
   const cornerCut = clamp(world.k[aimPoint] * 60, -1, 1) * 1.6;
-  const o = clamp(rival.cl + cornerCut, -4.2, 4.2);
+  const o = clamp(rival.cl + cornerCut, -4.2 * wide, 4.2 * wide);
   const aimX = world.px[aimPoint] + Math.cos(courseYaw) * o;
   const aimZ = world.pz[aimPoint] - Math.sin(courseYaw) * o;
   const steerError = wrap(Math.atan2(aimX - rival.x, aimZ - rival.z) - rival.yaw);
@@ -482,19 +517,22 @@ function driveRivalCar(rival, dt) {
   };
   // Stuck for more than 2.2 seconds, or far off the road: back on the road.
   rival.stuck = speed < 2.5 ? (rival.stuck || 0) + dt : 0;
-  if (rival.stuck > 2.2 || rival.off > 26) {
+  if (rival.stuck > 2.2 || rival.off > 26 * wide) {
     putBackOnCourse(rival);
     rival.stuck = 0;
   }
   moveCar(rival, input, dt);
 }
 
-// Computer planes follow the course exactly and sway a little, so they never crash.
+// Computer planes, helicopters and submarines follow the course exactly and sway a little, so they never crash.
 function flyRivalPlane(rival, dt) {
   const pointCount = world.M;
-  const model = PLANES[rival.type];
+  const model = rival.model;
+  const deep = rival.kind === 'sub';
+  // A weapon hit makes them stop for a while (see weapons.js).
   const speed =
     model.v *
+    (rival.stun > 0 ? 0.12 : 1) *
     ([0.82, 0.98, 1.08][race.go.d] + rival.sk) *
     (player && !race.mp ? clamp(1 - (rival.prog - player.prog) * 0.0016, race.go.d ? 0.85 : 0.74, 1.1) : 1);
   rival.v = speed;
@@ -504,13 +542,13 @@ function flyRivalPlane(rival, dt) {
   const point = ((whole % pointCount) + pointCount) % pointCount;
   const nextPoint = (point + 1) % pointCount;
   const courseYaw = world.yaw[point];
-  const sideOffset = rival.lane * 0.8 + Math.sin(rival.s * 0.05 + rival.sd * 2) * 5;
+  const sway = deep ? 0.3 : 1;
+  const sideOffset = (rival.lane * 0.8 + Math.sin(rival.s * 0.05 + rival.sd * 2) * 5) * sway;
   const newX = lerp(world.px[point], world.px[nextPoint], between) + Math.cos(courseYaw) * sideOffset;
   const newZ = lerp(world.pz[point], world.pz[nextPoint], between) - Math.sin(courseYaw) * sideOffset;
   const newY =
     lerp(world.py[point], world.py[nextPoint], between) +
-    Math.sin(rival.s * 0.07 + rival.sd) * 4 +
-    rival.sd * 2;
+    (Math.sin(rival.s * 0.07 + rival.sd) * 4 + rival.sd * 2) * sway * (deep ? 0.5 : 1);
   rival.vx = (newX - rival.x) / dt;
   rival.vy = (newY - rival.y) / dt;
   rival.vz = (newZ - rival.z) / dt;
@@ -562,7 +600,7 @@ function moveFriend(friend, dt) {
   friend.brake = latest.fl & 1;
   friend.thr = latest.fl & 2 ? 1 : 0;
   friend.spin += (friend.v * dt) / 0.35;
-  if (!world.fly) {
+  if (!friend.free) {
     const sinYaw = Math.sin(friend.yaw);
     const cosYaw = Math.cos(friend.yaw);
     friend.slip = -friend.vx * cosYaw + friend.vz * sinYaw;
@@ -573,28 +611,30 @@ function moveFriend(friend, dt) {
   friend.idx = ((Math.round(friend.prog) % pointCount) + pointCount) % pointCount;
 }
 
+// The two circles of each kind: [size, how far from the middle], in metres.
+const CRASH_CIRCLES = { car: [0.92, 1.05], bike: [0.5, 0.55], f1: [0.95, 1.5], boat: [1.1, 1.6] };
+
 // CAR AGAINST CAR. Each car is two circles, front and back. If two circles touch, both cars are pushed apart.
 function checkCarCrashes() {
-  if (world.fly) {
-    return;
-  }
   for (let i = 0; i < drivers.length; i++) {
     for (let j = i + 1; j < drivers.length; j++) {
       const carA = drivers[i];
       const carB = drivers[j];
-      if (Math.abs(carA.x - carB.x) > 5 || Math.abs(carA.z - carB.z) > 5) {
+      if (carA.free || carB.free || Math.abs(carA.x - carB.x) > 7 || Math.abs(carA.z - carB.z) > 7) {
         continue;
       }
-      for (const p of [1.05, -1.05]) {
-        for (const q of [1.05, -1.05]) {
+      const [sizeA, lengthA] = CRASH_CIRCLES[carA.kind];
+      const [sizeB, lengthB] = CRASH_CIRCLES[carB.kind];
+      const touching = sizeA + sizeB;
+      for (const p of [lengthA, -lengthA]) {
+        for (const q of [lengthB, -lengthB]) {
           const dx = carA.x + Math.sin(carA.yaw) * p - carB.x - Math.sin(carB.yaw) * q;
           const dz = carA.z + Math.cos(carA.yaw) * p - carB.z - Math.cos(carB.yaw) * q;
           const d = Math.hypot(dx, dz);
-          if (d < 1.85 && d > 0.01) {
+          if (d < touching && d > 0.01) {
             const pushX = dx / d;
             const pushZ = dz / d;
-            // 1.85 metres between two circles means that they touch.
-            const overlap = 1.85 - d;
+            const overlap = touching - d;
             const closingSpeed = (carA.vx - carB.vx) * pushX + (carA.vz - carB.vz) * pushZ;
             const shareA = carA.own ? 1 : 0;
             const shareB = carB.own ? 1 : 0;

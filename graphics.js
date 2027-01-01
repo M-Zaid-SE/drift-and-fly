@@ -32,14 +32,22 @@ const lessMotion = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // Your choices. These are the values for a new player; saved ones replace them.
 const settings = Object.assign(
   {
-    s: 0, // world (0 to 9)
+    s: 0, // world (its place in the WORLDS list)
+    kind: '', // what you drive: car, bike, f1, boat, sub, plane or heli
     t: 1, // time of day: 0 day, 1 evening, 2 night
     m: 0, // mode: 0 race, 1 free roam, 2 Rush
     l: 1, // laps
     a: 5, // number of rivals
     d: 0, // difficulty: 0 easy, 1 medium, 2 hard
-    car: 0, // which car
-    plane: 0, // which plane
+    car: 0, // which one of each kind
+    bike: 0,
+    f1: 0,
+    boat: 0,
+    sub: 0,
+    plane: 0,
+    heli: 0,
+    weapon: 0, // the weapon you use (the WEAPONS list in weapons.js)
+    arms: 1, // weapons on
     col: 0, // colour
     nick: 'Driver ' + ((10 + Math.random() * 89) | 0),
     q: 0, // detail: 0 auto, 1 low, 2 medium, 3 high
@@ -48,8 +56,7 @@ const settings = Object.assign(
     help: 1, // steering help on
     gas: 1, // automatic gas on touch screens
     inv: 0, // 1 = up and down swapped when flying
-    lastC: 0, // last driving world
-    lastF: 7, // last flying world
+    last: {}, // the last world you used in each group on the start screen
     tut: 0, // how many first tips you have seen
     tech: {} // graphics effects you turned on or off
   },
@@ -59,6 +66,15 @@ const settings = Object.assign(
 if (!WORLDS[settings.s]) {
   settings.s = 0;
 }
+// A ride that fits the world. It also gives older saved settings, which had no kind, the right one.
+const fitKind = () => {
+  const allowed = kindsForWorld(settings.s);
+  if (!allowed.includes(settings.kind)) {
+    settings.kind = allowed[0];
+  }
+  return settings.kind;
+};
+fitKind();
 const save = () => store.set('set', settings);
 
 // The graphics effects listed in Settings.
@@ -132,12 +148,29 @@ assets.puff = paintCanvas(128, 128, g => {
   }
 });
 
-// The world you are in now: a Stage (world.js) or a FlightWorld (flight.js).
+// The world you are in now: a Stage (world.js), a FlightWorld (flight.js) or a WaterWorld (water.js).
 let world = null;
 let envMap = null;
 let previewPaint = null;
-const THEME_TINT = { snow: [1, 1, 1], mud: [0.96, 1, 0.94], city: [1, 0.97, 1], fly: [1, 1, 1] };
-const DIRT_COLORS = { snow: 0xe6ecf5, mud: 0x3a2415, city: 0x777777, fly: 0xffffff };
+const THEME_TINT = {
+  snow: [1, 1, 1],
+  mud: [0.96, 1, 0.94],
+  city: [1, 0.97, 1],
+  fly: [1, 1, 1],
+  gp: [1, 1, 1],
+  water: [0.96, 1, 1]
+};
+const DIRT_COLORS = {
+  snow: 0xe6ecf5,
+  mud: 0x3a2415,
+  city: 0x777777,
+  fly: 0xffffff,
+  gp: 0x777777,
+  water: 0xffffff
+};
+
+// The normal fog, so we can go back to it when you come up out of the water.
+const airFog = new THREE.Color();
 
 // Sets sun, sky, fog and lamps for day, evening or night (the LIGHTS list in world.js).
 function setTimeOfDay(i) {
@@ -161,13 +194,16 @@ function setTimeOfDay(i) {
   const f = shaderValues.uHor.value.clone().lerp(shaderValues.uZen.value, 0.18);
   scene.fog.color.setRGB(f.x, f.y, f.z);
   // Flying worlds have thinner fog, so you can see far.
-  scene.fog.density = preset.fog * (fly ? 0.15 : mud ? 1.25 : 1);
+  scene.fog.density =
+    preset.fog * (fly ? 0.15 : mud ? 1.25 : theme === 'gp' ? 0.6 : theme === 'water' ? 0.5 : 1);
   renderer.setClearColor(scene.fog.color, 1);
   const m = {
     snow: [0x4a4c56, 0xdfe8f5],
     mud: [0x25301f, 0x59603f],
     city: [0x3b4438, 0x6b6c55],
-    fly: [0x777777, 0xffffff]
+    fly: [0x777777, 0xffffff],
+    gp: [0x3f4a33, 0x66733f],
+    water: [0x777777, 0xffffff]
   }[theme];
   shaderValues.uRockC.value.set(m[0]);
   shaderValues.uTopC.value.set(m[1]);
@@ -176,6 +212,8 @@ function setTimeOfDay(i) {
   headlight.intensity = fly ? 0 : preset.head * 900;
   post.uExp.value =
     preset.exp * (theme === 'city' ? (preset.night ? 1.05 : 1.25) : mud ? 1.35 : fly ? 1.15 : 1);
+  airFog.copy(scene.fog.color);
+  airFog.density = scene.fog.density;
   if (envMap) {
     envMap.dispose();
   }
@@ -308,12 +346,12 @@ function drawReflection() {
   const lk = world.lake;
   const y = world.lakeY;
   shaderValues.uMirrorOn.value = 0;
-  if (!effects.mirror.value || detailLevel === 0 || camera.position.y < y + 0.1) {
+  if (!lk || !effects.mirror.value || detailLevel === 0 || camera.position.y < y + 0.1) {
     return;
   }
   camera.updateMatrixWorld();
   fr.setFromProjectionMatrix(pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-  if (!world.fly) {
+  if (!world.fly && !world.water) {
     const l = world.def.lake;
     if (
       Math.hypot(camera.position.x - l.x, camera.position.z - l.z) > l.r + 190 ||
@@ -358,6 +396,7 @@ function drawReflection() {
   p[10] = v4.z + 1;
   p[14] = v4.w;
   const sv = snowfall.visible;
+  const wasVisible = lk.visible;
   lk.visible = false;
   snowfall.visible = false;
   const au = renderer.shadowMap.autoUpdate;
@@ -366,7 +405,7 @@ function drawReflection() {
   renderer.clear();
   renderer.render(scene, mirrorCamera);
   renderer.shadowMap.autoUpdate = au;
-  lk.visible = true;
+  lk.visible = wasVisible;
   snowfall.visible = sv;
   shaderValues.uMirrorOn.value = 1;
 }

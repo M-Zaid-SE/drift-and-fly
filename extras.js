@@ -129,6 +129,9 @@ const CourseExtras = (() => {
       } else {
         this.road(r, M);
       }
+      if (w.water) {
+        this.deep(r);
+      }
       const big = w.fly ? 5.2 : 1;
       const m = (this.mesh = new THREE.InstancedMesh(coinGeo, gold, Math.max(1, this.coins.length)));
       this.big = big;
@@ -141,6 +144,7 @@ const CourseExtras = (() => {
       this.g.add(m);
       if (!w.fly) {
         const g = (this.gate = new THREE.Group());
+        g.scale.x = w.wide;
         for (const s of [-1, 1]) {
           const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), gateMat);
           p.position.set(s * 7.4, 3.5, 0);
@@ -165,14 +169,14 @@ const CourseExtras = (() => {
 
     // Shows or hides one coin.
     place(c, on) {
-      const k = on ? this.big : 0;
+      const k = on ? c.big || this.big : 0;
       this.mesh.setMatrixAt(c.i, this.M4.makeScale(k, k, k).setPosition(c.x, c.y, c.z));
       this.mesh.instanceMatrix.needsUpdate = true;
       c.on = !!on;
     }
 
     // Goes along the road and places ramps (at most 6), speed pads and rows of coins.
-    // Ramps and pads only go where the road is straight and dry (calmFor).
+    // Ramps and pads only go where the road is straight and dry (calmFor). F1 tracks (paved) have no ramps.
     road(r, pointCount) {
       const world = this.w;
       const city = world.theme === 'city';
@@ -189,8 +193,8 @@ const CourseExtras = (() => {
       let lastRamp = -99;
       let lastPad = -99;
       while (point < pointCount - 30) {
-        if (point - lastRamp > 95 && calmFor(point, 36) && this.ramps.length < 6) {
-          const sideOffset = city ? 0 : (r() < 0.5 ? -1 : 1) * 2.4;
+        if (!world.paved && point - lastRamp > 95 && calmFor(point, 36) && this.ramps.length < 6) {
+          const sideOffset = city ? 0 : (r() < 0.5 ? -1 : 1) * 2.4 * world.wide;
           this.ramp(point, sideOffset);
           lastRamp = point;
           for (let k = 0; k < 6; k++) {
@@ -204,7 +208,7 @@ const CourseExtras = (() => {
           continue;
         }
         if (point - lastPad > 70 && calmFor(point, 26) && r() < 0.75) {
-          const sideOffset = (r() < 0.5 ? -1 : 1) * 2.6;
+          const sideOffset = (r() < 0.5 ? -1 : 1) * 2.6 * world.wide;
           this.pad(point, sideOffset);
           lastPad = point;
           point += 16;
@@ -212,9 +216,9 @@ const CourseExtras = (() => {
         }
         const kind = r();
         const n = 5 + ((r() * 4) | 0);
-        const lane = (Math.floor(r() * 3) - 1) * 3;
+        const lane = (Math.floor(r() * 3) - 1) * 3 * world.wide;
         for (let k = 0; k < n; k++) {
-          const sideOffset = kind < 0.55 ? lane : Math.sin((k / n) * Math.PI * 2) * 3.4;
+          const sideOffset = kind < 0.55 ? lane : Math.sin((k / n) * Math.PI * 2) * 3.4 * world.wide;
           this.coin((point + k * 2) % pointCount, sideOffset, 0.95);
         }
         point += n * 2 + 12 + ((r() * 14) | 0);
@@ -243,11 +247,15 @@ const CourseExtras = (() => {
       };
     }
 
+    // How high the ground is where we put something. The sea moves up and down, so there we use its middle height.
+    level(x, z) {
+      return this.w.water ? 0 : this.w.ground(x, z);
+    }
+
     // Places one coin, up metres above the ground.
     coin(m, lat, up) {
       const p = this.at(m, lat);
-      const w = this.w;
-      this.coins.push({ m, x: p[0], z: p[1], y: w.ground(p[0], p[1]) + up });
+      this.coins.push({ m, x: p[0], z: p[1], y: this.level(p[0], p[1]) + up });
     }
 
     // Places one jump ramp.
@@ -255,7 +263,7 @@ const CourseExtras = (() => {
       const p = this.at(m, lat);
       const w = this.w;
       const a = w.yaw[m];
-      const y = w.ground(p[0], p[1]);
+      const y = this.level(p[0], p[1]);
       const g = new THREE.Group();
       const top = new THREE.Mesh(rampGeo, rampMat);
       const sd = new THREE.Mesh(sideGeo, sideMat);
@@ -281,10 +289,11 @@ const CourseExtras = (() => {
         const z = -P.getZ(i);
         const X = p[0] + c * x + s * z;
         const Z = p[1] - s * x + c * z;
-        P.setXYZ(i, X, w.ground(X, Z) + 0.09, Z);
+        P.setXYZ(i, X, this.level(X, Z) + 0.09, Z);
       }
-      this.g.add(new THREE.Mesh(g, padMat));
-      this.pads.push({ m, x: p[0], z: p[1], s, c });
+      const mesh = new THREE.Mesh(g, padMat);
+      this.g.add(mesh);
+      this.pads.push({ m, x: p[0], z: p[1], s, c, mesh });
     }
 
     // Flying worlds: seven coins in a curve between each pair of rings.
@@ -314,12 +323,38 @@ const CourseExtras = (() => {
       }
     }
 
+    // Water worlds: coins under the water, along the submarine course between the rings.
+    deep(r) {
+      const w = this.w;
+      for (let k = 0; k < w.rings.length; k++) {
+        const from = w.rings[k];
+        const gap = Math.round(w.M / w.rings.length);
+        const side = (r() - 0.5) * 9;
+        for (let j = 0; j < 6; j++) {
+          const t = (j + 1.5) / 8;
+          const m = Math.round(from + gap * t) % w.M;
+          const p = this.at(m, side * Math.sin(t * Math.PI));
+          // Only where it is really under water, so boats do not see them.
+          if (w.py[m] < -3) {
+            this.coins.push({ m, x: p[0], z: p[1], y: w.py[m], big: 1.5 });
+          }
+        }
+      }
+    }
+
     // called every frame for the player
     step(driver, live, got, pad) {
       const pointCount = this.w.M;
       // How close you must be to take a coin, in metres.
-      const reach = this.w.fly ? 13 : 2.1;
-      const reachUp = this.w.fly ? 13 : 2.6;
+      const deep = driver.kind === 'sub';
+      const reach = this.w.fly ? 13 : deep ? 3.4 : driver.kind === 'boat' ? 2.9 : 2.1;
+      const reachUp = this.w.fly ? 13 : deep ? 3.4 : 2.6;
+      // Speed pads float on the waves.
+      if (this.w.water) {
+        for (const speedPad of this.pads) {
+          speedPad.mesh.position.y = waveHeight(speedPad.x, speedPad.z) + 0.3;
+        }
+      }
       padTex.offset.y = -((shaderValues.uTime.value * 1.6) % 1);
       if (this.back.length && driver.prog > this.back[0].p) {
         this.place(this.back.shift().c, 1);
@@ -348,7 +383,7 @@ const CourseExtras = (() => {
           got(coin);
         }
       }
-      if (!driver.air) {
+      if (!driver.air && !driver.free) {
         for (const speedPad of this.pads) {
           const dx = driver.x - speedPad.x;
           const dz = driver.z - speedPad.z;
@@ -375,7 +410,7 @@ const CourseExtras = (() => {
       if (point == null) {
         return;
       }
-      gate.position.set(w.px[point], w.ground(w.px[point], w.pz[point]) - 0.3, w.pz[point]);
+      gate.position.set(w.px[point], this.level(w.px[point], w.pz[point]) - 0.3, w.pz[point]);
       gate.rotation.y = w.yaw[point];
     }
 

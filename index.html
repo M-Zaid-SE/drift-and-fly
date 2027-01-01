@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Drift &amp; Fly</title>
-<meta name="claude:search" content="A 3D racing and flying game for phones and computers. Pick a car or a plane, pick a landscape and play: snow, mud and city rally stages, or ring courses past sea cliffs, snow peaks and a desert canyon. Drift, jump and pass close to fill a boost meter, collect coins, finish missions and unlock vehicles. Play alone, in a beat-the-clock Rush mode, or live with friends. Arcade racer, flight game, multiplayer.">
+<meta name="claude:search" content="A 3D racing game for phones and computers: cars, motorcycles, F1 cars, boats, submarines, planes and helicopters. Race on snow, mud, city streets and F1 tracks, over and under the sea, and through the sky. Fire missiles, drift, jump, collect coins and unlock rides and weapons. Play alone or live with friends. Arcade racer, kart style battle, flight game, multiplayer.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#16202b"><link rel="manifest" href="manifest.json"><link rel="icon" href="img/icon.png"><link rel="apple-touch-icon" href="img/icon.png">
 <style>
@@ -49,32 +49,35 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 #stick{position:absolute;left:max(22px,env(safe-area-inset-left));bottom:calc(30px + env(safe-area-inset-bottom));width:132px;height:132px;border-radius:50%;border:2px solid rgba(255,255,255,.55);background:rgba(10,18,26,.2)}#stick.h{height:76px;border-radius:38px;width:148px;bottom:calc(46px + env(safe-area-inset-bottom))}
 #stick::before,#stick::after{content:"";position:absolute;top:50%;width:11px;height:11px;margin-top:-7px;border:solid rgba(255,255,255,.85);border-width:3px 0 0 3px}#stick::before{left:14px;transform:rotate(-45deg)}#stick::after{right:14px;transform:rotate(135deg)}
 #knob{position:absolute;left:50%;top:50%;width:58px;height:58px;margin:-29px;border-radius:50%;background:rgba(246,245,240,.88)}
-/* The buttons under your right thumb stand in a grid of two rows and two columns, so they can never overlap. */
-#btns{--b:clamp(66px,min(21.5vw,21vh),88px);position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-template-columns:var(--b) var(--b);grid-template-rows:var(--b) var(--b);gap:12px}
+/* The buttons under your right thumb stand in a grid, so they can never overlap. a to e are the places; see BUTTON_PLACES in controls.js. */
+#btns{--b:clamp(66px,min(21.5vw,21vh),88px);position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(24px + env(safe-area-inset-bottom));display:grid;grid-auto-columns:var(--b);grid-auto-rows:var(--b);gap:12px;grid-template-areas:". e" "a b" "c d"}
+@media(orientation:landscape){#btns{grid-template-areas:". a b" "e c d"}}
 .tb{--f:0%;--c:255,255,255;position:relative;border-radius:50%;pointer-events:auto;touch-action:none;display:grid;place-content:center;justify-items:center;gap:1px;font:700 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;background:rgba(10,18,26,.5);border:3px solid rgb(var(--c))}.tb svg{width:28px;height:28px;stroke:rgb(var(--c));fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .tb.on{background:rgb(var(--c));color:#101820;text-shadow:none;transform:scale(.95)}.tb.on svg{stroke:#101820}
-#tGas{--c:98,226,128}#tBrake{--c:255,120,100}#tDrift{--c:110,200,255}#tBoost{--c:255,196,46;background:conic-gradient(rgba(255,110,30,.92) var(--f),rgba(10,18,26,.5) 0)}#tBoost.on{background:rgb(var(--c))}
+#tFire{--c:255,90,150}#tFire.empty{opacity:.55}#ammoN{position:absolute;right:-3px;top:-3px;min-width:26px;height:26px;padding:0 5px;border-radius:13px;background:rgb(var(--c));color:#200410;text-shadow:none;font-size:18px;line-height:26px;text-align:center}#tGas{--c:98,226,128}#tBrake{--c:255,120,100}#tDrift{--c:110,200,255}#tBoost{--c:255,196,46;background:conic-gradient(rgba(255,110,30,.92) var(--f),rgba(10,18,26,.5) 0)}#tBoost.on{background:rgb(var(--c))}
 
 #purse{position:absolute;right:var(--sr);top:calc(var(--st) + 9px);font:700 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}
 #nos{width:min(190px,44vw);height:9px;margin:9px auto 0;background:rgba(8,14,20,.5);transform:skewX(-14deg);overflow:hidden}#nos i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#ff5a1f,#ffc42e)}#nos.full i{background:#fff3c4}#nos.use{box-shadow:0 0 14px 2px #ff8a2b}
+#hp{--h:100%;--c:#62e280;width:min(190px,44vw);height:9px;margin:5px auto 0;transform:skewX(-14deg);background:linear-gradient(90deg,var(--c) var(--h),rgba(8,14,20,.5) 0)}
+#lock{--h:100%;position:absolute;left:-27px;top:-27px;width:54px;height:54px;will-change:transform}#lock::before{content:"";position:absolute;inset:0;border:3px solid #ff3b6b;border-radius:50%;clip-path:polygon(0 0,35% 0,35% 100%,65% 100%,65% 0,100% 0,100% 100%,0 100%);animation:spin 2.4s linear infinite}#lock::after{content:"";position:absolute;left:4px;right:4px;bottom:-10px;height:6px;background:linear-gradient(90deg,#62e280 var(--h),rgba(8,14,20,.6) 0)}@keyframes spin{to{rotate:360deg}}
 #clockT{display:none;margin:2px auto 0;text-align:center;font:italic 800 clamp(50px,15vw,76px)/.9 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}.rush #clockT{display:block}#clockT.low{color:#ff6a45;animation:beat .5s infinite alternate}@keyframes beat{to{transform:scale(1.07)}}
 #combo{position:absolute;left:var(--sl);top:calc(var(--st) + 64px);font:italic 800 44px/.9 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--gold);opacity:0;transition:opacity .2s}#combo.on{opacity:1}#combo small{display:block;font:600 16px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;color:#fff;font-variant-numeric:tabular-nums}#combo i{display:block;height:5px;width:74px;margin-top:5px;background:var(--gold);transform-origin:0 50%}
 #pops{position:absolute;left:0;right:0;top:40%;display:grid;justify-items:center;gap:2px}#pops b{font:italic 800 clamp(25px,7vw,38px)/1 "Barlow Condensed","Arial Narrow",sans-serif;animation:pop 1.15s both}#pops b em{color:var(--gold);margin-left:8px}@keyframes pop{0%{transform:scale(.5);opacity:0}14%{transform:scale(1.14);opacity:1}24%{transform:none}75%{opacity:1}100%{transform:translateY(-34px);opacity:0}}
 #live{position:absolute;left:var(--sl);top:calc(var(--st) + 142px);font:italic 800 24px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:#dff1ff}
 #tip{position:absolute;left:50%;bottom:calc(250px + var(--sb));transform:translateX(-50%);width:max-content;max-width:84vw;padding:10px 16px;background:#fff;color:#16202b;text-shadow:none;font-weight:600;text-align:center;opacity:0;transition:opacity .25s}#tip.on{opacity:1}
-@media(max-width:700px) and (orientation:portrait){#purse{top:calc(var(--st) + 6px)}#combo{top:calc(var(--st) + 112px)}#live{top:calc(var(--st) + 190px)}}
-@media(max-height:520px){#top{font-size:26px}#rev i{width:7px;height:15px}#map{width:92px;height:92px;top:calc(max(10px,env(safe-area-inset-top)) + 40px)}#btns{--b:clamp(66px,20vh,80px);bottom:calc(14px + env(safe-area-inset-bottom))}#tip{bottom:22px;max-width:36vw}#pops{top:50%}#clockT{font-size:40px}#note{margin-top:4px}}
+@media(max-width:700px) and (orientation:portrait){#tip{bottom:calc(330px + var(--sb))}#purse{top:calc(var(--st) + 6px)}#combo{top:calc(var(--st) + 112px)}#live{top:calc(var(--st) + 190px)}}
+@media(max-height:520px){#top{font-size:26px}#rev i{width:7px;height:15px}#map{width:92px;height:92px;top:calc(max(10px,env(safe-area-inset-top)) + 40px)}#btns{--b:clamp(66px,20vh,80px);bottom:calc(14px + env(safe-area-inset-bottom))}#tip{bottom:22px;left:44%;max-width:32vw}#pops{top:50%}#clockT{font-size:40px}#note{margin-top:4px}}
 </style>
 <div id="hud" hidden>
   <div id="top"><span id="pos"></span><span id="rev" aria-hidden="true"></span><span id="spd"></span></div>
-  <div id="sub"></div><div id="nos"><i></i></div><div id="clockT"></div>
+  <div id="sub"></div><div id="nos"><i></i></div><div id="hp" hidden></div><div id="clockT"></div>
   <div id="note"><svg viewBox="0 0 48 48"><path id="noteP" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/></svg><span id="noteT"></span></div>
   <div id="purse"><span class="coin"></span><span id="purseN">0</span></div><div id="combo"><span id="comboN"></span><small id="comboP"></small><i id="comboB"></i></div><div id="live"></div><div id="pops"></div><div id="tip"></div>
-  <canvas id="map" width="300" height="300"></canvas><div id="tags"></div><div id="big" aria-live="polite"></div>
+  <canvas id="map" width="300" height="300"></canvas><div id="tags"></div><div id="lock" hidden></div><div id="big" aria-live="polite"></div>
   <button class="ic" id="bPause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
   <button class="ic" id="bCam" aria-label="Change camera"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/></svg></button>
   <button class="ic" id="bReset" aria-label="Put me back on course"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2.3 6M4 5v6h6"/></svg></button>
-  <div id="touch" hidden><div id="pad"></div><div id="stick"><div id="knob"></div></div><div id="btns"><div class="tb" id="tGas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>Gas</span></div><div class="tb" id="tBrake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v8l-4 4H8l-4-4V8z"/></svg><span>Brake</span></div><div class="tb" id="tDrift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c0-7 3-9 7-9s7-2 7-7M15 7l4-4 3 5"/></svg><span>Drift</span></div><div class="tb" id="tBoost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span>Boost</span></div></div></div>
+  <div id="touch" hidden><div id="pad"></div><div id="stick"><div id="knob"></div></div><div id="btns"><div class="tb" id="tFire"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7"/><path d="M12 2v6M12 16v6M2 12h6M16 12h6"/></svg><span>Fire</span><b id="ammoN"></b></div><div class="tb" id="tGas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg><span>Gas</span></div><div class="tb" id="tBrake"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 4h8l4 4v8l-4 4H8l-4-4V8z"/></svg><span>Brake</span></div><div class="tb" id="tDrift"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20c0-7 3-9 7-9s7-2 7-7M15 7l4-4 3 5"/></svg><span>Drift</span></div><div class="tb" id="tBoost"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L5 14h6l-1 7 8-11h-6z"/></svg><span>Boost</span></div></div></div>
 </div>
 
 <style>
@@ -82,29 +85,33 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 #bar{display:flex;align-items:center;gap:8px;padding:var(--st) var(--sr) 0 var(--sl)}#bar h1{margin:0 auto 0 0;font:italic 800 32px/.84 "Barlow Condensed","Arial Narrow",sans-serif;text-shadow:0 2px 12px rgba(10,20,40,.55)}
 .pill{display:flex;align-items:center;height:36px;padding:0 11px;background:rgba(13,20,28,.74);font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif;font-variant-numeric:tabular-nums}.pill svg{width:18px;height:18px;fill:var(--gold);margin-right:5px}button.pill{width:44px;height:44px;justify-content:center;padding:0}button.pill svg{width:24px;height:24px;fill:none;margin:0}
 @media(max-width:350px){#stick,#stick.h{width:118px;left:12px}#stick{height:118px}#btns{gap:9px;right:10px}#map{width:70px;height:70px}}
-@media(max-width:380px){#bar h1{font-size:26px}#bar{gap:5px}.pill{padding:0 8px;font-size:18px}#panel #paints button{width:20px}}#bar h1{white-space:nowrap}
+@media(max-width:380px){#bar h1{font-size:26px}#bar{gap:5px}.pill{padding:0 8px;font-size:18px}}#bar h1{white-space:nowrap}
 #side{display:flex;flex-direction:column;gap:8px;align-self:flex-end;margin:10px var(--sr) 0 0}
 .sq{position:relative;width:64px;min-height:58px;padding:6px 2px 5px;display:grid;justify-items:center;gap:1px;background:rgba(13,20,28,.74);font:600 15px/1 "Barlow Condensed","Arial Narrow",sans-serif}.sq svg{width:28px;height:28px}.sq.new::after{content:"";position:absolute;right:-4px;top:-4px;width:15px;height:15px;border-radius:50%;background:var(--sig);border:2px solid #fff;animation:beat .6s infinite alternate}
 #ride{margin-top:auto;padding:0 var(--sr) 14px var(--sl);display:flex;align-items:flex-end;justify-content:space-between;gap:12px;text-shadow:0 1px 8px rgba(10,20,40,.75);pointer-events:none!important}#ride h2{margin:0;font:italic 800 42px/.86 "Barlow Condensed","Arial Narrow",sans-serif}#ride p{margin:4px 0 0;font-weight:600;font-size:15px}
 #stats{display:grid;gap:4px;font:600 15px/1 "Barlow Condensed","Arial Narrow",sans-serif}#stats div{display:grid;grid-template-columns:auto 84px;gap:8px;align-items:center;justify-content:end}#stats i{height:8px;background:linear-gradient(90deg,#fff var(--v),rgba(13,20,28,.55) 0);transform:skewX(-14deg)}
 #panel{background:var(--plate);padding:20px 0 var(--sb);clip-path:polygon(0 14px,100% 0,100% 100%,0 100%)}
 #panel h3{display:flex;justify-content:space-between;align-items:center;margin:0;padding:0 var(--sr) 0 var(--sl);font:700 20px/1.1 "Barlow Condensed","Arial Narrow",sans-serif}
+#tabs{display:flex;gap:4px;padding:0 var(--sr) 2px var(--sl)}#tabs button{flex:1 1 auto;height:44px;padding:0 4px;font:700 21px/1 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--mute);border-bottom:4px solid var(--up)}#tabs [aria-pressed=true]{color:#fff;border-color:var(--sig)}#tabs :disabled{opacity:.35}
+#laps{display:flex;align-items:center;gap:2px;margin:-6px -8px -6px 0}#laps button{width:44px;height:40px;font:700 30px/1 "Barlow Condensed","Arial Narrow",sans-serif}#laps button:disabled{opacity:.3}#laps b{min-width:3.4em;text-align:center;font-variant-numeric:tabular-nums}
 .strip{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:7px var(--sr) 12px var(--sl);scroll-padding:0 60px;scroll-snap-type:x proximity}.strip::-webkit-scrollbar{display:none}
 .card{position:relative;flex:none;scroll-snap-align:center;background:var(--up) center/cover;overflow:hidden;text-align:left;font:700 17px/1 "Barlow Condensed","Arial Narrow",sans-serif;transition:transform .12s}.card:active{transform:scale(.96)}.card[aria-pressed=true]{box-shadow:0 0 0 3px var(--plate),0 0 0 6px var(--sig)}
-#vehs .card{width:86px;height:62px;background-size:92% auto;background-position:50% 24%;background-repeat:no-repeat}#vehs .card span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:15px}#vehs .lock{background-color:#1b2733}#vehs .lock span{color:var(--gold)}#vehs .lock{background-blend-mode:luminosity}
+#vehs .card{width:86px;height:62px;background-size:92% auto;background-position:50% 24%;background-repeat:no-repeat}#vehs .card span{position:absolute;left:0;right:0;bottom:4px;text-align:center;font-size:15px}#vehs .card small{position:absolute;left:5px;top:4px;font:600 12px/1 Barlow,sans-serif;color:#dbe5ee}#vehs .lock{background-color:#1b2733}#vehs .lock span{color:var(--gold)}#vehs .lock{background-blend-mode:luminosity}
 #worlds .card{width:134px;height:92px}#worlds .card span{position:absolute;left:0;right:0;bottom:0;padding:18px 8px 6px;background:linear-gradient(transparent,rgba(8,14,20,.88))}#worlds .card small{display:block;font:600 13px/1.1 Barlow,sans-serif;color:#dbe5ee;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#worlds .card .st{left:auto;bottom:auto;right:5px;top:5px;display:flex;padding:3px 4px;background:rgba(8,14,20,.6)}
 .st svg{width:13px;height:13px;fill:rgba(255,255,255,.3)}.st svg.on{fill:var(--gold)}
-#panel h3>span:first-child{white-space:nowrap}#paints{display:flex;margin-right:-5px}#paints button{width:22px;height:34px;display:grid;place-items:center;position:relative}#paints i{width:17px;height:17px;border-radius:50%;border:2px solid rgba(255,255,255,.28)}#paints [aria-pressed=true] i{border-color:#fff;box-shadow:0 0 0 2px var(--sig)}#paints .lock i{opacity:.55}#paints .lock::after{content:"";position:absolute;width:9px;height:9px;right:1px;bottom:5px;border-radius:50%;background:var(--gold)}
+#panel h3>span:first-child{white-space:nowrap}#paints{display:flex;margin:2px 0 -6px -3px;pointer-events:auto}#paints button{width:22px;height:34px;display:grid;place-items:center;position:relative}#paints i{width:17px;height:17px;border-radius:50%;border:2px solid rgba(255,255,255,.28)}#paints [aria-pressed=true] i{border-color:#fff;box-shadow:0 0 0 2px var(--sig)}#paints .lock i{opacity:.55}#paints .lock::after{content:"";position:absolute;width:9px;height:9px;right:1px;bottom:5px;border-radius:50%;background:var(--gold)}
 #modes{display:flex;gap:8px;padding:0 var(--sr) 10px var(--sl)}#modes button{flex:1;height:44px;background:var(--up);font:700 19px/1 "Barlow Condensed","Arial Narrow",sans-serif}#modes button[aria-pressed=true]{background:#fff;color:#16202b}#modes #bOpt{flex:0 0 48px;display:grid;place-items:center}
 #go{display:flex;gap:10px;padding:0 var(--sr) 0 var(--sl)}
 .btn{height:54px;padding:0 14px;font:700 22px/1 "Barlow Condensed","Arial Narrow",sans-serif;background:var(--up);color:#fff;text-align:center;box-shadow:inset 0 -5px 0 rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center;gap:8px}.btn:active{transform:translateY(2px);box-shadow:inset 0 -2px 0 rgba(0,0,0,.28)}.btn.hot{background:var(--sig);color:#170b04}.btn.gold{background:var(--gold);color:#231800}.btn:disabled{opacity:.45;cursor:default}
 #bSolo{flex:1;height:64px;font:italic 800 38px/1 "Barlow Condensed","Arial Narrow",sans-serif}#bSolo.gold{font-size:26px}#bMulti{flex:0 0 96px;height:64px;flex-direction:column;gap:0;font-size:17px;padding:0}
 #lobby{padding:0 var(--sr) 10px var(--sl)}#lobby p{margin:0 0 6px;font-size:15px;color:var(--mute)}#who{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}#who span{display:flex;align-items:center;gap:6px;height:32px;padding:0 10px;background:var(--up);font-weight:600;font-size:15px}#who i{width:12px;height:12px;border-radius:50%}#lobby .two .btn{height:44px;font-size:19px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+@media(orientation:portrait){#side{flex-direction:row;gap:6px;align-self:stretch;margin:10px var(--sr) 0 var(--sl)}#side .sq{flex:1;width:auto;min-height:52px}#side .sq svg{width:24px;height:24px}}
 @media(max-height:730px){#panel{padding-top:16px}#worlds .card{height:68px}#vehs .card{height:56px;background-size:auto 74%;background-position:50% 0}.strip{padding-bottom:9px}#stats{display:none}#ride{padding-bottom:6px}#bSolo,#bMulti{height:56px}.sq{min-height:50px}.sq svg{width:22px;height:22px}}
-@media(min-width:761px){#panel{position:fixed;left:0;top:0;bottom:0;width:440px;overflow-y:auto;clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,0 100%);padding:80px 0 20px;--sr:34px}#bar{position:fixed;left:0;right:0;top:0;z-index:2}#bar h1{font-size:44px;margin-left:8px}#side{margin-top:76px;z-index:2}#ride{margin-left:470px;padding-bottom:26px;max-width:620px}#ride h2{font-size:64px}.strip{flex-wrap:wrap;overflow:visible}#vehs .card{width:calc(20% - 6.5px)}#worlds .card{width:calc(33.3% - 5.5px);height:76px}#worlds .card .st{top:3px;right:3px}#go{position:sticky;bottom:0;padding-bottom:20px;margin-bottom:-20px;background:var(--plate)}}
+@media(min-width:761px),(orientation:landscape) and (min-width:560px){#panel{position:fixed;left:0;top:0;bottom:0;width:min(440px,56vw);overflow-y:auto;clip-path:polygon(0 0,100% 0,calc(100% - 26px) 100%,0 100%);padding:80px 0 20px;--sr:34px}#bar{position:fixed;left:0;right:0;top:0;z-index:2}#bar h1{font-size:44px;margin-left:8px}#side{margin-top:76px;z-index:2}#ride{margin-left:calc(min(440px,56vw) + 30px);padding-bottom:26px;max-width:620px}#ride h2{font-size:64px}.strip{flex-wrap:wrap;overflow:visible}#vehs .card{width:calc(20% - 6.5px)}#worlds .card{width:calc(33.3% - 5.5px);height:76px}#worlds .card .st{top:3px;right:3px}#go{position:sticky;bottom:0;padding-bottom:20px;margin-bottom:-20px;background:var(--plate)}}
 @media(min-width:761px) and (max-height:780px){#panel{padding-top:66px}#worlds .card{height:60px}}
-@media(min-width:761px) and (max-height:620px){#panel{padding-top:62px}.strip{flex-wrap:nowrap;overflow-x:auto}#worlds .card{width:120px;height:62px}#vehs .card{height:50px;background-size:auto 76%;background-position:50% 0}}
+@media(max-height:560px) and (orientation:landscape){#side{display:grid;grid-template-columns:64px 64px;margin-top:62px}#ride h2{font-size:38px}#ride{padding-bottom:12px}#bar h1{font-size:30px}}
+@media(orientation:landscape) and (min-width:560px) and (max-height:620px){#panel{padding-top:58px}.strip{flex-wrap:nowrap;overflow-x:auto}#worlds .card{width:120px;height:62px}#vehs .card{height:50px;background-size:auto 76%;background-position:50% 0}}
 
 .sheet{opacity:.999;position:fixed;z-index:12;left:0;right:0;bottom:0;margin:auto;width:min(480px,100%);max-height:100%;display:flex;flex-direction:column;background:var(--plate);color:var(--ink);padding:26px var(--sr) var(--sb) var(--sl);overflow-y:auto;animation:rise .25s;clip-path:polygon(0 14px,100% 0,100% 100%,0 100%)}@keyframes rise{from{transform:translateY(60px)}}
 @media(min-width:761px){.sheet{bottom:0;padding:30px 26px 22px}}
@@ -114,15 +121,17 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 .cta{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}.wide{grid-column:1/-1}
 #nick{width:100%;height:42px;border:0;border-bottom:2px solid var(--line);border-radius:0;background:none;font-size:16px;font-weight:600;user-select:text;-webkit-user-select:text}#nick:focus{outline:0;border-color:var(--gold)}
 .list{list-style:none;margin:0 0 6px;padding:0}.list li{display:grid;grid-template-columns:24px 14px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:31px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;font-size:15px}.list i{width:13px;height:13px;border-radius:50%}.list .me{font-weight:600;color:var(--gold)}.list b{font:700 18px/1 "Barlow Condensed","Arial Narrow",sans-serif}.list span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.arm{display:grid;grid-template-columns:52px minmax(0,1fr) 92px;align-items:center;gap:10px;width:100%;min-height:58px;padding:6px 8px;text-align:left;border-bottom:1px solid var(--line)}.arm svg{width:46px;height:30px}.arm b{display:block;font:700 20px/1 "Barlow Condensed","Arial Narrow",sans-serif}.arm small{display:block;font-size:13px;line-height:1.25;color:var(--mute)}.arm em{font:700 18px/1 "Barlow Condensed","Arial Narrow",sans-serif;text-align:center;padding:11px 4px;background:var(--up)}.arm.can em{background:var(--gold);color:#231800}.arm[aria-pressed=true]{background:var(--up)}.arm[aria-pressed=true] em{background:#fff;color:#16202b}
 .tg{display:grid;grid-template-columns:1fr 1fr;column-gap:16px}.tg button{display:flex;justify-content:space-between;align-items:center;min-height:44px;border-bottom:1px solid var(--line);text-align:left;font-size:15px;gap:8px}.tg button::after{content:"";flex:none;width:34px;height:18px;background:linear-gradient(#fff,#fff) 3px 3px/12px 12px no-repeat #43566b}.tg button[aria-pressed=true]::after{background-color:var(--sig);background-position:19px 3px}
 #resT{font-size:64px}#resS{display:flex;justify-content:center;gap:10px;margin:2px 0 12px}#resS svg{width:68px;height:68px;fill:#33445a}#resS svg.on{fill:var(--gold);animation:stamp .4s both}#resS svg:nth-child(2){transform:translateY(-8px)}@keyframes stamp{from{scale:2.4;opacity:0}}
 #results h2,#results .hint{text-align:center}#resBig{text-align:center;font:italic 800 74px/.9 "Barlow Condensed","Arial Narrow",sans-serif;margin:0 0 4px}
 #pay{display:grid;gap:3px;margin:0 0 10px}#pay div{display:flex;justify-content:space-between;font-weight:600}#pay .sum{font:700 30px/1.2 "Barlow Condensed","Arial Narrow",sans-serif;color:var(--gold);border-top:2px solid var(--line);padding-top:5px;margin-top:3px}
 .ms{list-style:none;padding:0;margin:0 0 8px;display:grid;gap:8px}.ms li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;padding:9px 12px;background:var(--up);font-weight:600}.ms .b{grid-column:1/-1;height:8px;background:linear-gradient(90deg,var(--sig) var(--v),#16202b 0)}.ms small{font-size:14px;color:var(--mute);font-weight:500}.ms .ok{background:#2d4a35}.ms .ok .b{display:none}
 #days{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}#days div{display:grid;justify-items:center;gap:6px;padding:10px 4px;background:var(--up);font:700 19px/1 "Barlow Condensed","Arial Narrow",sans-serif}#days div:last-child{grid-column:span 2}#days small{font-weight:600;font-size:15px;color:var(--mute)}#days .got{opacity:.45}#days .now{background:var(--gold);color:#231800}#days .now small{color:#231800}
-#results .cta{position:sticky;bottom:0;margin:0 calc(var(--sr)*-1) calc(var(--sb)*-1) calc(var(--sl)*-1)!important;padding:10px var(--sr) var(--sb) var(--sl);background:var(--plate)}
+#results .cta,#arms .cta{position:sticky;bottom:0;margin:0 calc(var(--sr)*-1) calc(var(--sb)*-1) calc(var(--sl)*-1)!important;padding:10px var(--sr) var(--sb) var(--sl);background:var(--plate)}
 @media(max-height:760px){#resT{font-size:50px}#resS svg{width:50px;height:50px}#resS{margin-bottom:6px}#resM li:nth-child(n+2){display:none}}
 @media(max-height:600px){#resT{font-size:40px}#resS svg{width:40px;height:40px}#results .list{display:none}}
+@media(orientation:landscape) and (max-height:440px){#bar h1{font-size:26px}#panel{padding-top:48px!important}#tabs button{height:36px;font-size:19px}#vehs .card{height:46px!important}#worlds .card{height:54px!important}.strip{padding:6px var(--sr) 8px var(--sl)}#laps button{height:34px}#modes{padding-bottom:8px}#modes button{height:38px}#panel #go{padding-bottom:10px;margin-bottom:0}#panel #bSolo,#panel #bMulti{height:50px}#panel{padding-bottom:0!important}}
 </style>
 <main id="menu" hidden>
   <div id="bar"><h1 data-name>Drift &amp; Fly</h1><span class="pill" id="starT"></span><span class="pill" id="coinT"></span><button class="pill" id="bGfx" aria-label="Settings"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.200"/><path d="M12 2.500v3M12 18.500v3M2.500 12h3M18.500 12h3M5.300 5.300l2.100 2.100M16.600 16.600l2.100 2.100M5.300 18.700l2.100-2.100M16.600 7.400l2.100-2.100"/></svg></button></div>
@@ -130,12 +139,14 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
     <button class="sq" id="bGift"><svg class="i" viewBox="0 0 24 24"><path d="M4 11h16v9H4zM3 7h18v4H3zM12 7v13M12 7C9 7 7 6 7 4.500S10 2.500 12 7c2-4.500 5-4 5-2.500S15 7 12 7"/></svg>Gift</button>
     <button class="sq" id="bMis"><svg class="i" viewBox="0 0 24 24"><path d="M6 21V4M6 4h12l-3 4 3 4H6"/></svg>Missions</button>
     <button class="sq" id="bDaily"><svg class="i" viewBox="0 0 24 24"><path d="M8 4h8v5a4 4 0 0 1-8 0zM8 5H4c0 4 2 5 4 5M16 5h4c0 4-2 5-4 5M12 13v4M8 20h8"/></svg>Today</button>
+    <button class="sq" id="bArms"><svg class="i" viewBox="0 0 24 24"><path d="M14 4c4-1 6 0 6 0s1 2 0 6l-8 8-6-6zM6 12l-3 1 3-5h4M12 18l-1 3 5-3v-4M6 18l-3 3"/></svg>Weapons</button>
+    <button class="sq" id="bWide" hidden><svg class="i" viewBox="0 0 24 24"><rect x="2.500" y="9" width="19" height="11" rx="2"/><path d="M7 5.500C9 3 13 2.500 16 5M16 2v3.200h-3.200"/></svg>Sideways</button>
   </div>
-  <div id="ride"><div><h2 id="rideN"></h2><p id="rideD"></p></div><div id="stats"></div></div>
+  <div id="ride"><div><h2 id="rideN"></h2><p id="rideD"></p><div id="paints" role="group" aria-label="Colour"></div></div><div id="stats"></div></div>
   <div id="panel">
-    <h3><span>Pick your ride</span><span id="paints" role="group" aria-label="Colour"></span></h3>
+    <div id="tabs" role="group" aria-label="Kind of vehicle"></div>
     <div class="strip" id="vehs" role="group" aria-label="Vehicle"></div>
-    <h3><span>Pick your world</span></h3>
+    <h3><span>Pick your world</span><span id="laps" role="group" aria-label="Laps"><button id="lapLess" aria-label="Fewer laps">−</button><b id="lapN"></b><button id="lapMore" aria-label="More laps">+</button></span></h3>
     <div class="strip" id="worlds" role="group" aria-label="Landscape"></div>
     <div id="lobby" hidden><p id="lobNote"></p><div id="who"></div><div class="two"><button class="btn gold" id="bInvite">Copy invite link</button><button class="btn" id="bLeave">Leave room</button></div></div>
     <div id="modes" role="group" aria-label="Mode"><button data-m="0">Race</button><button data-m="2">Rush</button><button data-m="1">Free roam</button><button id="bOpt" aria-label="Race options"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg></button></div>
@@ -144,11 +155,11 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 </main>
 <section class="sheet" id="opt" hidden><h2>Race options</h2>
   <div class="row"><span>Time of day</span><div class="opts" id="oLight"></div></div>
-  <div class="row"><span>Laps</span><div class="opts" id="oLaps"></div></div>
   <div class="row"><span>Rivals</span><div class="opts" id="oAi"></div></div>
   <div class="row"><span>Difficulty</span><div class="opts" id="oDiff"></div></div>
   <div class="row"><span>Your name</span><input id="nick" maxlength="16" autocomplete="off" spellcheck="false" aria-label="Your name"></div>
   <div class="cta"><button class="btn hot wide" data-home>Done</button></div></section>
+<section class="sheet" id="arms" hidden><h2>Weapons</h2><p class="hint">Shoot rivals to make them spin and earn coins. Orange boxes on the course refill your weapon.</p><div id="armL"></div><div class="row"><span>Weapons</span><div class="opts" id="oArms"></div></div><div class="cta"><button class="btn hot wide" data-home>Done</button></div></section>
 <section class="sheet" id="gift" hidden><h2>Daily gift</h2><p class="hint">One free gift every day you play. Miss a day and you carry on where you left off.</p><div id="days"></div><div class="cta"><button class="btn gold" id="bClaim">Collect</button><button class="btn" data-home>Back</button></div></section>
 <section class="sheet" id="missions" hidden><h2>Missions</h2><p class="hint">Finish one and a new one takes its place.</p><ul class="ms" id="misL"></ul><div class="cta"><button class="btn hot wide" data-home>Back</button></div></section>
 <section class="sheet" id="daily" hidden><h2>Today’s challenge</h2><p class="hint" id="dayN"></p><ul class="ms" id="dayL"></ul><div class="cta"><button class="btn hot" id="bDayGo">Play</button><button class="btn" data-home>Back</button></div></section>
@@ -156,7 +167,7 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 <section class="sheet" id="results" hidden><h2 id="resT">Results</h2><div id="resS"></div><p id="resBig" hidden></p><p class="hint" id="resN"></p><ul class="list" id="resL"></ul><div id="pay"></div><ul class="ms" id="resM"></ul><div class="cta" style="margin-top:4px"><button class="btn hot wide" id="rAgain" style="height:62px">Play again</button><button class="btn" id="rNext">Next world</button><button class="btn" id="rMenu">Home</button></div></section>
 <section class="sheet" id="gfx" hidden><h2>Settings</h2>
   <div class="row"><span>Music</span><div class="opts" id="oMus"></div></div><div class="row"><span>Sound</span><div class="opts" id="oSnd"></div></div><div class="row"><span>Steer help</span><div class="opts" id="oHelp"></div></div><div class="row"><span>Gas</span><div class="opts" id="oGas"></div></div><div class="row"><span>Flying</span><div class="opts" id="oInv"></div></div><div class="row"><span>Detail</span><div class="opts" id="oQual"></div></div>
-  <p class="hint" id="keys" style="margin-top:10px">Keys: arrows or WASD to steer, Space to drift, Shift to boost, C camera, R back on course, Esc pause. In a plane, Space boosts and Shift slows down.</p>
+  <p class="hint" id="keys" style="margin-top:10px">Keys: arrows or WASD to steer, Space to drift, Shift to boost, F to fire, C camera, R back on course, Esc pause. In a plane, helicopter or submarine, Space boosts and Shift slows down.</p>
   <details><summary style="min-height:44px;padding-top:10px;font-weight:600;cursor:pointer">Graphics effects</summary><div class="tg" id="tech"></div></details>
   <div class="cta"><button class="btn hot wide" id="gBack">Done</button></div></section>
 
@@ -164,17 +175,23 @@ svg.i{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:2.4;stro
 <script src="lib/three.min.js"></script>
 <script src="progress.js"></script>
 <script src="world.js"></script>
+<script src="raceway.js"></script>
 <script src="flight.js"></script>
 <script src="vehicles.js"></script>
+<script src="rides.js"></script>
+<script src="water.js"></script>
 <script src="extras.js"></script>
 <script src="net.js"></script>
 <script src="graphics.js"></script>
 <script src="effects.js"></script>
+<script src="ripples.js"></script>
 <script src="physics.js"></script>
+<script src="moves.js"></script>
 <script src="camera.js"></script>
 <script src="sound.js"></script>
 <script src="hud.js"></script>
 <script src="scoring.js"></script>
+<script src="weapons.js"></script>
 <script src="game.js"></script>
 <script src="controls.js"></script>
 <script src="friends.js"></script>

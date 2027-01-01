@@ -31,7 +31,8 @@ const roomSetup = () => ({
   m: settings.m,
   l: settings.l,
   a: settings.a,
-  d: settings.d
+  d: settings.d,
+  w: settings.arms
 });
 
 const isValidSetup = o =>
@@ -45,15 +46,26 @@ const checkStartMessage = g =>
         s: g.s | 0,
         t: g.t | 0,
         m: g.m === 1 ? 1 : 0,
-        l: clamp(g.l | 0, 1, 9),
+        l: clamp(g.l | 0, 1, 10),
         a: clamp(g.a | 0, 0, 7),
         d: clamp(g.d | 0, 0, 2),
+        // The kind of ride for the computer drivers.
+        k: RIDES[g.k] ? g.k : undefined,
+        w: g.w ? 1 : 0,
         grid: Array.isArray(g.grid) ? g.grid.slice(0, 16).map(String) : []
       }
     : null;
 
 function myInfo() {
-  return { v: 1, jt: joinTime, n: settings.nick, k: settings.col, ty: [settings.car, settings.plane] };
+  return {
+    v: 1,
+    jt: joinTime,
+    n: settings.nick,
+    k: settings.col,
+    kd: settings.kind,
+    ty: settings[settings.kind],
+    wp: settings.weapon
+  };
 }
 
 // Opens or joins a room.
@@ -131,7 +143,7 @@ function roomChanged() {
     if (go && go.id !== lastGo && isNumber(p.data.gt)) {
       if (race.state === 'lobby' && p.data.gt < 7000 && go.grid.includes(net.id)) {
         lastGo = go.id;
-        net.set({ rid: go.id, f: null, c: null, b: null, go: null });
+        net.set({ rid: go.id, f: null, c: null, b: null, ev: null, go: null });
         startRace(go, performance.now() - p.data.gt);
         return;
       }
@@ -147,10 +159,16 @@ function roomChanged() {
           s: o.s | 0,
           t: o.t | 0,
           m: o.m === 1 ? 1 : 0,
-          l: clamp(o.l | 0, 1, 9),
+          l: clamp(o.l | 0, 1, 10),
           a: clamp(o.a | 0, 0, 7),
-          d: clamp(o.d | 0, 0, 2)
+          d: clamp(o.d | 0, 0, 2),
+          arms: o.w ? 1 : 0
         });
+        // The host may have picked a world that your ride does not fit.
+        const before = settings.kind;
+        if (fitKind() !== before) {
+          net.set(myInfo());
+        }
         refreshMenu();
         loadWorld(settings.s, settings.t);
       }
@@ -173,7 +191,9 @@ function roomChanged() {
         e = createDriver({
           id: p.id,
           name: clean(p.data.n),
-          type: (Array.isArray(p.data.ty) ? p.data.ty : [0, 0])[world.fly ? 1 : 0],
+          kind: String(p.data.kd),
+          type: p.data.ty,
+          weapon: p.data.wp,
           col: p.data.k,
           num: 20 + drivers.length,
           human: true,
@@ -183,6 +203,7 @@ function roomChanged() {
         placeOnGrid(e, s < 0 ? drivers.length : s);
       }
       receivePosition(e, p.data.c);
+      readFriendEvents(e, p.data.ev);
       if (isNumber(p.data.f)) {
         e.fin = p.data.f;
       }
@@ -226,6 +247,13 @@ function receivePosition(driver, numbers) {
     return;
   }
   driver.raw = numbers;
+  const flags = numbers[11] | 0;
+  if (flags & 4 && !(driver.stun > 0)) {
+    driver.spinT = 0;
+  }
+  driver.stun = flags & 4 ? 0.3 : 0;
+  driver.wrecked = !!(flags & 8);
+  driver.shieldT = flags & 16 ? 1 : 0;
   driver.net = {
     x: clamp(numbers[0], -4e3, 4e3),
     y: clamp(numbers[1], -50, 900),
@@ -266,7 +294,8 @@ const packPosition = e => [
   r2(e.vz),
   r2(e.steer),
   r2(e.prog),
-  (e.brake ? 1 : 0) | (e.thr ? 2 : 0)
+  // Yes-or-no facts packed in one number: braking, gas, spinning, wrecked, shield.
+  (e.brake ? 1 : 0) | (e.thr ? 2 : 0) | (e.stun > 0 ? 4 : 0) | (e.wrecked ? 8 : 0) | (e.shieldT > 0 ? 16 : 0)
 ];
 
 // Sends your position about 18 times a second.
@@ -309,12 +338,12 @@ function startFriendsRace() {
   const grid = roomMembers()
     .map(p => p.id)
     .slice(0, 12);
-  const go = { ...roomSetup(), id: Math.random().toString(36).slice(2, 10), grid };
+  const go = { ...roomSetup(), k: settings.kind, id: Math.random().toString(36).slice(2, 10), grid };
   go.a = settings.m === 1 ? 0 : Math.min(go.a, Math.max(0, 10 - grid.length));
   lastGo = go.id;
   race.mine = true;
   const t0 = performance.now() + 5200;
-  net.set({ go, gt: -5200, rid: go.id, f: null, c: null, b: null });
+  net.set({ go, gt: -5200, rid: go.id, f: null, c: null, b: null, ev: null });
   startRace(go, t0).then(() => {
     race.mine = true;
   });

@@ -80,6 +80,7 @@ const PLANES = [
 ];
 
 // Builds the 3D models. car() and plane() at the end are what the rest of the game uses.
+// Motorcycles, F1 cars, boats, submarines and helicopters are in rides.js. They borrow the tools in "kit".
 const Vehicles = (() => {
   const dark = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.15 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x0b1116, roughness: 0.06, metalness: 0.5 });
@@ -772,14 +773,16 @@ const Vehicles = (() => {
       wheels: []
     };
   }
+  // Shapes and materials that many vehicles share. They are never thrown away.
   const shared = new Set([wheelGeo, coneGeo, blobGeo]);
+  const sharedMaterials = new Set([dark, glass, rim, beamMat, blobMat, planeMat]);
   const kill = m => {
     m.g.removeFromParent();
     m.g.traverse(o => {
       if (o.geometry && !shared.has(o.geometry)) {
         o.geometry.dispose();
       }
-      if (o.material && ![dark, glass, rim, beamMat, blobMat, planeMat].includes(o.material)) {
+      if (o.material && !sharedMaterials.has(o.material)) {
         if (o.material.map) {
           o.material.map.dispose();
         }
@@ -787,5 +790,27 @@ const Vehicles = (() => {
       }
     });
   };
-  return { car, plane, kill, beamMat };
+  const kit = {
+    dark,
+    glass,
+    planeMat,
+    blobMat,
+    blobGeo,
+    beamMat,
+    coneGeo,
+    shared,
+    sharedMaterials,
+    shape,
+    ext,
+    taper,
+    box,
+    cyl,
+    lathe,
+    wing,
+    fin,
+    mesh,
+    paintMat,
+    numTex
+  };
+  return { car, plane, kill, beamMat, kit };
 })();

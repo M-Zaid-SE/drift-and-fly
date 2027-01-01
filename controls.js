@@ -1,5 +1,5 @@
 // CONTROLS: keyboard, touch and gamepad. They all end up in one small object called "controls" (in physics.js),
-// so the cars and planes do not care how you steer.
+// so the cars, boats and planes do not care how you steer.
 'use strict';
 
 // ---------- input ----------
@@ -48,7 +48,7 @@ addEventListener('blur', () => {
 });
 
 // Touch: x and y are the left thumb. The others are the buttons under the right thumb: 1 while you hold them.
-const touch = { x: 0, y: 0, gas: 0, brake: 0, drift: 0, boost: 0 };
+const touch = { x: 0, y: 0, gas: 0, brake: 0, drift: 0, boost: 0, fire: 0 };
 const steerPad = $('pad');
 let steerFinger = null;
 let steerStartX = 0;
@@ -60,7 +60,7 @@ const moveStick = e => {
   const x = clamp((e.clientX - steerStartX) / R0, -1, 1);
   const y = clamp((e.clientY - steerStartY) / R0, -1, 1);
   touch.x = x;
-  touch.y = world.fly ? y : 0;
+  touch.y = player && player.free ? y : 0;
   $('knob').style.transform = `translate(${x * 46}px,${touch.y * 40}px)`;
 };
 
@@ -97,7 +97,8 @@ for (const [id, k] of [
   ['tGas', 'gas'],
   ['tBrake', 'brake'],
   ['tDrift', 'drift'],
-  ['tBoost', 'boost']
+  ['tBoost', 'boost'],
+  ['tFire', 'fire']
 ]) {
   const b = $(id);
   const s = v => {
@@ -117,29 +118,31 @@ for (const [id, k] of [
 
 addEventListener('contextmenu', e => e.preventDefault());
 
-// WHERE EACH TOUCH BUTTON SITS. The buttons share a grid of two rows and two columns:
-//     [1, 1] top left      [1, 2] top right
-//     [2, 1] bottom left   [2, 2] bottom right, the easiest place for your thumb
+// WHERE EACH TOUCH BUTTON SITS. The buttons share a grid. d is the corner, the easiest place for your thumb:
+//     phone upright:     e        phone sideways:    a b
+//                      a b                         e c d
+//                      c d
 // A button that is not in the list is hidden. Two buttons must never have the same place.
 const BUTTON_PLACES = {
   // Cars, when the gas is automatic.
-  drive: { tBoost: [1, 2], tBrake: [2, 1], tDrift: [2, 2] },
+  drive: { tFire: 'a', tBoost: 'b', tBrake: 'c', tDrift: 'd' },
   // Cars, when you chose the Gas button in Settings.
-  driveWithGas: { tDrift: [1, 1], tBoost: [1, 2], tBrake: [2, 1], tGas: [2, 2] },
-  fly: { tBrake: [2, 1], tBoost: [2, 2] }
+  driveWithGas: { tFire: 'e', tDrift: 'a', tBoost: 'b', tBrake: 'c', tGas: 'd' },
+  // Planes, helicopters and submarines.
+  fly: { tFire: 'b', tBrake: 'c', tBoost: 'd' }
 };
 
 // Shows the right buttons for what you are driving.
 function setTouchButtons() {
   $('touch').hidden = !isTouch;
-  $('stick').className = world.fly ? '' : 'h';
-  const places = BUTTON_PLACES[world.fly ? 'fly' : settings.gas ? 'drive' : 'driveWithGas'];
-  for (const id of ['tGas', 'tBrake', 'tDrift', 'tBoost']) {
-    const place = places[id];
+  $('stick').className = player.free ? '' : 'h';
+  const places = BUTTON_PLACES[player.free ? 'fly' : settings.gas ? 'drive' : 'driveWithGas'];
+  for (const id of ['tGas', 'tBrake', 'tDrift', 'tBoost', 'tFire']) {
+    const place = id === 'tFire' && !weaponsOn() ? null : places[id];
     $(id).hidden = !place;
-    $(id).style.gridArea = place ? place.join('/') : '';
+    $(id).style.gridArea = place || '';
   }
-  $('tBrake').lastChild.textContent = world.fly ? 'Slow' : 'Brake';
+  $('tBrake').lastChild.textContent = { plane: 'Slow', sub: 'Slow', heli: 'Hover' }[player.kind] || 'Brake';
 }
 
 // Runs every frame. Turns keys, touch and gamepad into steer, climb, gas, brake, drift and boost.
@@ -154,10 +157,14 @@ function readControls() {
   let brake = 0;
   let drift = keysDown.Space ? 1 : 0;
   let boost = keysDown.ShiftLeft || keysDown.ShiftRight ? 1 : 0;
-  // UP AND DOWN: in a plane, the up and down keys climb and dive. In a car they are gas and brake.
-  if (world.fly) {
+  const free = !!player && player.free;
+  // UP AND DOWN: in a plane, helicopter or submarine, the up and down keys climb and dive. In a car they are gas and brake.
+  if (free) {
     climb = (upKey ? 1 : 0) - (downKey ? 1 : 0);
-    brake = keysDown.ShiftLeft || keysDown.ShiftRight ? 1 : 0;
+    // Here Space is boost and Shift is slow.
+    brake = boost;
+    boost = drift;
+    drift = 0;
   } else {
     gas = upKey ? 1 : 0;
     brake = downKey ? 1 : 0;
@@ -167,16 +174,15 @@ function readControls() {
     if (touch.x) {
       steer = Math.sign(touch.x) * Math.pow(Math.abs(touch.x), 1.35);
     }
-    if (world.fly) {
+    boost = boost || touch.boost;
+    if (free) {
       if (touch.y) {
         climb = -Math.sign(touch.y) * Math.pow(Math.abs(touch.y), 1.3);
       }
-      drift = drift || touch.boost;
       brake = brake || touch.brake;
     } else {
       brake = brake || touch.brake;
       drift = drift || touch.drift;
-      boost = boost || touch.boost;
       gas = Math.max(gas, settings.gas ? (brake ? 0 : 1) : touch.gas);
     }
   }
@@ -189,11 +195,11 @@ function readControls() {
     if (Math.abs(a) > 0.12) {
       steer = a;
     }
-    if (world.fly) {
+    if (free) {
       if (Math.abs(b) > 0.12) {
         climb = -b;
       }
-      drift = drift || q(7) > 0.3 || q(0);
+      boost = boost || q(7) > 0.3 || q(0);
       brake = brake || q(6) > 0.3;
     } else {
       gas = Math.max(gas, q(7));
@@ -203,14 +209,15 @@ function readControls() {
     }
   }
   // STEERING HELP: nudges you along the road. Off while you drift, and you can turn it off in Settings.
-  if (settings.help && !world.fly && player && player.v > 7 && !drift && player.off < 14) {
+  const wide = world.wide;
+  if (settings.help && player && !free && player.v > 7 && !drift && player.off < 14 * wide) {
     const pointCount = world.M;
     const i = (player.idx + Math.round(3 + player.v * 0.32)) % pointCount;
     const a0 = world.yaw[player.idx];
     const laneOffset = clamp(
       (player.x - world.px[player.idx]) * Math.cos(a0) - (player.z - world.pz[player.idx]) * Math.sin(a0),
-      -4.2,
-      4.2
+      -4.2 * wide,
+      4.2 * wide
     );
     const a = world.yaw[i];
     const steerError = wrap(
@@ -222,6 +229,13 @@ function readControls() {
     steer += clamp(-steerError * 2.2, -1, 1) * 0.5 * (1 - 0.55 * Math.abs(steer));
   }
   controls.nos = boost ? 1 : 0;
+  controls.fire =
+    keysDown.KeyF ||
+    keysDown.Enter ||
+    touch.fire ||
+    (gamepad && gamepad.buttons[2] && gamepad.buttons[2].pressed)
+      ? 1
+      : 0;
   controls.st = clamp(steer, -1, 1);
   controls.up = clamp(climb, -1, 1);
   controls.gas = gas;

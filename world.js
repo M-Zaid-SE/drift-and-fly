@@ -129,6 +129,46 @@ const STAGES = [
   }
 ];
 
+// THE TWO F1 TRACKS. They are driving worlds too, built by the same class (Stage), with a flat, grippy road.
+//   ground = which colours the land has: gp is grass, desert is sand      top = fastest speed the rivals aim for
+const CIRCUITS = [
+  {
+    theme: 'gp',
+    ground: 'gp',
+    name: 'Grand Prix',
+    note: 'Long straights',
+    amp: 0,
+    seed: 33,
+    lake: { x: -20, z: -120, r: 46 },
+    top: 92,
+    // prettier-ignore
+    pts: [
+      [-180, -305], [-60, -308], [80, -308], [200, -300], [285, -255], [295, -175], [235, -120],
+      [150, -130], [85, -75], [120, 5], [225, 25], [312, 90], [310, 200], [240, 290], [120, 300],
+      [62, 225], [20, 140], [-50, 112], [-105, 170], [-95, 255], [-165, 315], [-270, 290],
+      [-315, 190], [-275, 90], [-190, 40], [-200, -50], [-300, -95], [-330, -195], [-285, -280]
+    ]
+  },
+  {
+    theme: 'gp',
+    ground: 'desert',
+    name: 'Desert Circuit',
+    note: 'Many bends',
+    amp: 0,
+    seed: 71,
+    lake: { x: -60, z: -20, r: 24 },
+    top: 92,
+    // prettier-ignore
+    pts: [
+      [-150, 305], [0, 307], [150, 305], [262, 285], [318, 215], [262, 150], [150, 150], [80, 112],
+      [92, 48], [160, 28], [250, 25], [318, -40], [318, -150], [262, -230], [175, -215], [135, -130],
+      [60, -95], [-5, -140], [30, -215], [55, -280], [0, -325], [-95, -318], [-150, -250],
+      [-118, -165], [-140, -85], [-225, -85], [-310, -150], [-335, -50], [-270, 30], [-150, 35],
+      [-95, 90], [-140, 160], [-270, 165], [-335, 235], [-270, 302]
+    ]
+  }
+];
+
 // Turns a list of street corners into points with rounded bends.
 for (const d of STAGES) {
   if (d.corners) {
@@ -305,8 +345,20 @@ const shaderValues = {
   uTopC: { value: new THREE.Color() },
   tMirror: { value: null },
   uMirrorM: { value: new THREE.Matrix4() },
-  uMirrorOn: { value: 0 }
+  uMirrorOn: { value: 0 },
+  // The ripple picture from ripples.js, the middle of the square it covers, and the size of that square.
+  tRip: { value: null },
+  uRipC: { value: new THREE.Vector2(1e6, 1e6) },
+  uRipS: { value: 96 }
 };
+
+// Shader code that reads the ripples. All water uses it. ripple(p) gives the slope of the water (x, y) and the foam (z).
+const RIPPLE_SHADER = `
+uniform sampler2D tRip;uniform vec2 uRipC;uniform float uRipS;
+vec3 ripple(vec2 p){ float fade=1.-smoothstep(.36,.46,length(p-uRipC)/uRipS); if(fade<=0.)return vec3(0.);
+  vec2 q=p/uRipS; float e=1./512.;
+  return vec3(texture2D(tRip,q+vec2(e,0.)).r-texture2D(tRip,q-vec2(e,0.)).r,texture2D(tRip,q+vec2(0.,e)).r-texture2D(tRip,q-vec2(0.,e)).r,texture2D(tRip,q).b)*fade; }
+`;
 
 // A picture of smooth noise. Snow, mud, rock, water, clouds and dirt all use it, so nothing looks flat.
 function makeNoiseTexture() {
@@ -360,7 +412,8 @@ float trk(vec2 p){return texture2D(tTracks,p/${PRINT_AREA.toFixed(1)}).r;}
 function makeGroundMaterial(mat, lake, theme = 'snow') {
   const water = lake && theme !== 'snow';
   const mud = theme === 'mud';
-  const city = theme === 'city';
+  const gp = theme === 'gp' || theme === 'desert';
+  const city = theme === 'city' || gp;
   mat.onBeforeCompile = s => {
     Object.assign(s.uniforms, shaderValues, {
       fNoise: effects.noise,
@@ -373,7 +426,10 @@ function makeGroundMaterial(mat, lake, theme = 'snow') {
       .replace('#include <common>', '#include <common>\nvarying vec3 vW;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\n' + GROUND_SHADER_START)
+      .replace(
+        '#include <common>',
+        '#include <common>\n' + GROUND_SHADER_START + (water ? RIPPLE_SHADER : '')
+      )
       .replace(
         '#include <map_fragment>',
         `
@@ -388,6 +444,8 @@ function makeGroundMaterial(mat, lake, theme = 'snow') {
             ? `
       vec3 iceC=${city ? 'vec3(.012,.045,.06)' : 'vec3(.075,.055,.035)'}*(.8+.4*nB.r); float snowM=0.; diffuseColor.rgb=mix(iceC,iceC*1.7,road*.6);
       vec2 rip=(texture2D(tNoise,vW.xz/9.+uTime*vec2(.021,.013)).gb+texture2D(tNoise,vW.zx/5.3-uTime*vec2(.017,.02)).gb-1.004);
+      // Ripples from cars and rain, and the white foam behind the wheels.
+      vec3 rp=ripple(vW.xz); rip-=rp.xy*5.; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.55,.58,.58),rp.z*.55);
       `
             : mud && !lake
               ? `
@@ -400,21 +458,31 @@ function makeGroundMaterial(mat, lake, theme = 'snow') {
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.20,.185,.165),rock);
       diffuseColor.rgb*=mix(1.,.5,press); float snowM=0.;
       `
-              : city && !lake
+              : gp && !lake
                 ? `
+      // F1 track: mown grass in light and dark stripes, or desert sand. wm.a = where the gravel is.
+      float stripe=smoothstep(-.06,.06,sin(vW.x*.26+vW.z*.19)); float snowM=0.,rock=0.;
+      vec3 grassG=mix(vec3(.050,.115,.022),vec3(.085,.165,.036),stripe*.75)*(.72+.6*nC.r*fNoise)*(.8+.4*nB.r);
+      vec3 sandG=mix(vec3(.42,.27,.15),vec3(.60,.42,.25),nB.r*.6+nA.r*.5)*(.85+.3*nC.r*fNoise);
+      vec3 gravel=${theme === 'desert' ? 'vec3(.46,.40,.33)' : 'vec3(.50,.43,.33)'}*(.55+.8*nC.r*fNoise+.15*nA.r);
+      diffuseColor.rgb=mix(${theme === 'desert' ? 'sandG' : 'grassG'},gravel,smoothstep(.35,.65,wm.a));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.06),road);
+      `
+                : city && !lake
+                  ? `
       float gr=smoothstep(.45,.6,nB.r); vec3 slab=mix(vec3(.25,.25,.25),vec3(.34,.33,.31),nA.r);
       vec2 j=abs(fract(vW.xz/2.4)-.5); slab*=1.-.25*fNoise*smoothstep(.482,.5,max(j.x,j.y));
       vec3 park=mix(vec3(.07,.12,.03),vec3(.15,.18,.06),nC.r);
       diffuseColor.rgb=mix(slab,park,wm.a*fNoise); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.075),road); float snowM=0.,rock=0.;
       `
-                : lake
-                  ? `
+                  : lake
+                    ? `
       float dust=smoothstep(.47,.62,nB.r*.6+nA.r*.5)*mix(1.,.12,road)*fNoise;
       float crack=(1.-smoothstep(0.,.012,abs(nB.r-.5)))+(1.-smoothstep(0.,.018,abs(texture2D(tNoise,vW.zx/29.).r-.46)))*.7;
       vec3 iceC=mix(vec3(.035,.085,.115),vec3(.10,.21,.26),nA.r)+crack*fNoise*.16;
       float snowM=clamp(dust+press*.35,0.,1.); diffuseColor.rgb=mix(iceC,snowA,snowM);
       `
-                  : `
+                    : `
       float rut=texture2D(tNoise,vW.xz/vec2(17.,17.)).r;
       vec3 pack=mix(vec3(.70,.76,.85),vec3(.86,.89,.94),rut*fNoise+.3*(1.-fNoise));
       vec3 iceC=vec3(.30,.43,.54)+nA.r*.12*fNoise;
@@ -771,9 +839,14 @@ function paintCanvas(w, h, fn) {
 class Stage {
   constructor(index, assets) {
     this.index = index;
-    this.def = STAGES[index];
+    this.def = WORLDS[index];
     this.theme = this.def.theme;
+    // Worlds with a flat tarmac road: the city and the F1 tracks.
+    this.paved = this.theme === 'city' || this.theme === 'gp';
     this.fly = false;
+    this.edge = 368; // you are put back on the road this far from the middle
+    this.wide = 1; // how wide the course is compared with a normal road
+    this.mapReach = 330; // how much of the world the small map shows
     this.group = new THREE.Group();
     this.lakeY = -2;
     this.assets = assets;
@@ -797,14 +870,16 @@ class Stage {
 
   // How high the road is where it crosses the lake: just under the water or ice.
   roadLevel() {
-    return this.theme === 'city' ? 0 : this.theme === 'mud' ? this.lakeY - 0.28 : this.lakeY - 0.35;
+    return this.paved ? 0 : this.theme === 'mud' ? this.lakeY - 0.28 : this.lakeY - 0.35;
   }
 
   // THE SHAPE OF THE LAND before the road is cut into it. Returns the height at x, z.
   base(x, z) {
-    if (this.theme === 'city') {
+    if (this.paved) {
       const lake = this.lakeAt(x, z);
-      const edgeHill = smoothStep(310, 378, Math.max(Math.abs(x), Math.abs(z))) * 30;
+      // F1 tracks go closer to the edge of the map, so there the hills start later.
+      const hillStart = this.theme === 'gp' ? 364 : 310;
+      const edgeHill = smoothStep(hillStart, 379, Math.max(Math.abs(x), Math.abs(z))) * 30;
       return lake > -0.04 ? lerp(edgeHill, this.lakeY - 2.5, smoothStep(-0.04, 0.04, lake)) : edgeHill;
     }
     const seed = this.def.seed;
@@ -868,11 +943,7 @@ class Stage {
     }
     // Take the height of the land under the road, then smooth it three times so the road has no sharp bumps.
     let heights = Array.from({ length: pointCount }, (_, i) =>
-      this.lakeAt(px[i], pz[i]) > 0.03
-        ? this.roadLevel()
-        : this.theme === 'city'
-          ? 0
-          : this.base(px[i], pz[i])
+      this.lakeAt(px[i], pz[i]) > 0.03 ? this.roadLevel() : this.paved ? 0 : this.base(px[i], pz[i])
     );
     for (let it = 0; it < 3; it++) {
       const n = new Array(pointCount);
@@ -895,9 +966,12 @@ class Stage {
     for (let i = 0; i < pointCount; i++) {
       const themeGrip =
         this.lakeAt(px[i], pz[i]) > 0
-          ? { snow: 0.62, mud: 0.7, city: 1.35 }[this.theme]
-          : { snow: 1, mud: 0.95, city: 1.35 }[this.theme];
-      topSpeed[i] = Math.min(54, Math.sqrt((21 * themeGrip) / Math.max(0.004, Math.abs(bend[i]))));
+          ? { snow: 0.62, mud: 0.7, city: 1.35, gp: 1.35 }[this.theme]
+          : { snow: 1, mud: 0.95, city: 1.35, gp: 1.35 }[this.theme];
+      topSpeed[i] = Math.min(
+        this.def.top || 54,
+        Math.sqrt((21 * themeGrip) / Math.max(0.004, Math.abs(bend[i])))
+      );
     }
     for (let p = 0; p < 2; p++) {
       for (let i = pointCount - 1; i >= 0; i--) {
@@ -965,7 +1039,7 @@ class Stage {
         let height = this.base(x, z);
         const d = roadDistance[q];
         if (nearestPoint[q] >= 0) {
-          const isCity = this.theme === 'city';
+          const isCity = this.paved;
           const blend = isCity
             ? smoothStep(HALF_ROAD + 4, HALF_ROAD + 7, d)
             : smoothStep(HALF_ROAD + 1.5, 31, d);
@@ -1004,6 +1078,9 @@ class Stage {
   // This is what makes a car go up and down hills. extras.js adds the jump ramps on top.
   ground(x, z) {
     const height = this.sample(this.H, x, z);
+    if (this.theme === 'gp') {
+      return height < -0.6 ? Math.max(height, this.lakeY) : height + 0.03;
+    }
     if (this.theme === 'city') {
       return height < -0.6
         ? Math.max(height, this.lakeY)
@@ -1019,6 +1096,15 @@ class Stage {
     const roadDistance = this.sample(this.D, x, z);
     const height = this.sample(this.H, x, z);
     const wet = height < this.lakeY;
+    if (this.theme === 'gp') {
+      // Tarmac, then the red and white kerb, then gravel in the bends and grass (or sand) everywhere else.
+      if (roadDistance < HALF_ROAD + 1.5) {
+        return { mu: roadDistance < HALF_ROAD + 0.4 ? 1.38 : 1.25, drag: 0, kind: 'tar', print: 0 };
+      }
+      return this.gravelAt(x, z) > 0.5
+        ? { mu: 0.75, drag: 0.75, kind: 'gravel', print: 0 }
+        : { mu: 0.85, drag: 0.3, kind: this.def.ground === 'desert' ? 'gravel' : 'grass', print: 0 };
+    }
     if (this.theme === 'city') {
       return roadDistance < HALF_ROAD + 0.4
         ? { mu: 1.38, drag: 0, kind: 'tar', print: 0 }
@@ -1087,12 +1173,14 @@ class Stage {
               (2 * e)
             : 0;
         d[q + 3] =
-          this.theme === 'city'
-            ? smoothStep(0.5, 0.56, smoothNoise(x / 60, z / 60, s)) *
-              smoothStep(HALF_ROAD + 5, HALF_ROAD + 6, dist) *
-              255
-            : smoothStep(0.42, 0.75, sl) * 255;
-        if (this.theme === 'city') {
+          this.theme === 'gp'
+            ? this.inGravel(x, z, dist) * 255
+            : this.theme === 'city'
+              ? smoothStep(0.5, 0.56, smoothNoise(x / 60, z / 60, s)) *
+                smoothStep(HALF_ROAD + 5, HALF_ROAD + 6, dist) *
+                255
+              : smoothStep(0.42, 0.75, sl) * 255;
+        if (this.paved) {
           d[q + 1] = 0;
         }
       }
@@ -1105,6 +1193,14 @@ class Stage {
     const i = clamp(((x / MAP_SIZE + 0.5) * n) | 0, 0, n - 1);
     const j = clamp(((z / MAP_SIZE + 0.5) * n) | 0, 0, n - 1);
     return this.map[(j * n + i) * 4 + 1] / 255;
+  }
+
+  // Is there gravel at x, z? Only on the F1 tracks.
+  gravelAt(x, z) {
+    const n = this.mapN;
+    const i = clamp(((x / MAP_SIZE + 0.5) * n) | 0, 0, n - 1);
+    const j = clamp(((z / MAP_SIZE + 0.5) * n) | 0, 0, n - 1);
+    return this.map[(j * n + i) * 4 + 3] / 255;
   }
 
   // Darkens the ground under a tree, rock or house, so that it looks like it stands there.
@@ -1141,6 +1237,9 @@ class Stage {
     this.lamps = [];
     if (this.theme === 'city') {
       return this.cityScenery(r);
+    }
+    if (this.theme === 'gp') {
+      return this.raceScenery(r);
     }
     const put = (x, z, rad) => {
       const k = (Math.floor(x / 8) + 200) * 1000 + Math.floor(z / 8) + 200;
@@ -1243,8 +1342,9 @@ class Stage {
     const A = this.assets;
     const G = this.group;
     const n = MAP_CELLS + 1;
-    const T = A.theme(this.theme);
+    const T = A.theme(this.def.ground || this.theme);
     const city = this.theme === 'city';
+    const gp = this.theme === 'gp';
     const wt = (this.worldTex = new THREE.DataTexture(this.map, this.mapN, this.mapN));
     wt.magFilter = THREE.LinearFilter;
     wt.minFilter = THREE.LinearMipmapLinearFilter;
@@ -1347,6 +1447,8 @@ class Stage {
     const poles = [];
     if (city) {
       this.cityMeshes(inst);
+    } else if (gp) {
+      this.raceMeshes(inst);
     } else {
       for (let i = 0; i < this.M; i += 11) {
         for (const s of [-1, 1]) {
@@ -1364,13 +1466,13 @@ class Stage {
     });
     // arrow boards outside the tight corners
     for (const c of this.notes) {
-      if (c.grade <= (city ? 1 : 3)) {
+      if (c.grade <= (city ? 1 : gp ? 2 : 3)) {
         const i = Math.round((c.at + c.end) / 2) % this.M;
         const a = this.yaw[i];
         const s = c.left ? -1 : 1;
         for (let b = -1; b <= 1; b++) {
           const q = (i + b * 4 + this.M) % this.M;
-          const o = s * (HALF_ROAD + 2.4);
+          const o = s * (HALF_ROAD + (gp ? 13 : 2.4));
           const x = this.px[q] - Math.cos(this.yaw[q]) * o;
           const z = this.pz[q] + Math.sin(this.yaw[q]) * o;
           const m = new THREE.Mesh(A.board, A.boardMat[c.left ? 0 : 1]);
@@ -1403,10 +1505,11 @@ class Stage {
     gate.add(bar);
     gate.position.set(this.px[0], y0, this.pz[0]);
     gate.rotation.y = this.yaw[0];
+    gate.visible = !gp; // F1 tracks have their own start, with lights
     G.add(gate);
     // cabins with lit windows
     const r = seededRandom(this.def.seed * 5 + 1);
-    let made = city ? 9 : 0;
+    let made = this.paved ? 9 : 0;
     for (let t = 0; t < 300 && made < 5; t++) {
       const i = (r() * this.M) | 0;
       const a = this.yaw[i];
@@ -1565,6 +1668,38 @@ class Stage {
     (this.hash.get(k) || this.hash.set(k, []).get(k)).push([x, z, rad]);
   }
 
+  // Lays a long strip along the whole road: tarmac, pavement or kerb. pts = [metres from the middle, height, place in the picture].
+  ribbon(pts, mat, rep) {
+    const M = this.M;
+    const P = [];
+    const N = [];
+    const T = [];
+    const I = [];
+    const w = pts.length;
+    for (let i = 0; i <= M; i++) {
+      const m = i % M;
+      const c = Math.cos(this.yaw[m]);
+      const s = Math.sin(this.yaw[m]);
+      pts.forEach((p, j) => {
+        P.push(this.px[m] + c * p[0], p[1], this.pz[m] - s * p[0]);
+        N.push(0, 1, 0);
+        T.push(p[2], (i * this.ds) / rep);
+        if (i < M && j < w - 1) {
+          const q = i * w + j;
+          I.push(q, q + w, q + 1, q + 1, q + w, q + w + 1);
+        }
+      });
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2));
+    g.setIndex(I);
+    const o = new THREE.Mesh(g, mat);
+    o.receiveShadow = true;
+    this.group.add(o);
+  }
+
   // City only: the 3D shapes of the street, pavements, houses, lamps and harbour rails.
   cityMeshes(inst) {
     const A = this.assets;
@@ -1574,35 +1709,7 @@ class Stage {
     const Q = new THREE.Quaternion();
     const Y = new THREE.Vector3(0, 1, 0);
     const col = new THREE.Color();
-    const ribbon = (pts, mat, rep) => {
-      const P = [];
-      const N = [];
-      const T = [];
-      const I = [];
-      const w = pts.length;
-      for (let i = 0; i <= M; i++) {
-        const m = i % M;
-        const c = Math.cos(this.yaw[m]);
-        const s = Math.sin(this.yaw[m]);
-        pts.forEach((p, j) => {
-          P.push(this.px[m] + c * p[0], p[1], this.pz[m] - s * p[0]);
-          N.push(0, 1, 0);
-          T.push(p[2], (i * this.ds) / rep);
-          if (i < M && j < w - 1) {
-            const q = i * w + j;
-            I.push(q, q + w, q + 1, q + 1, q + w, q + w + 1);
-          }
-        });
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2));
-      g.setIndex(I);
-      const o = new THREE.Mesh(g, mat);
-      o.receiveShadow = true;
-      G.add(o);
-    };
+    const ribbon = (pts, mat, rep) => this.ribbon(pts, mat, rep);
     const H = HALF_ROAD;
     ribbon(
       [
@@ -1724,7 +1831,7 @@ function makeAssets() {
     (themes[t] = {
       ground: makeGroundMaterial(new THREE.MeshStandardMaterial(), false, t),
       water: makeGroundMaterial(new THREE.MeshStandardMaterial(), true, t),
-      treeMat: A.treeMat(t),
+      treeMat: A.treeMat(t === 'gp' || t === 'desert' ? 'mud' : t),
       rockMat: new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: 0.9,
@@ -1806,6 +1913,7 @@ function makeAssets() {
     })
   });
   A.bannerMat.emissiveMap = A.bannerMat.map;
+  makeRaceAssets(A);
   const cab = new THREE.Group();
   const wood = new THREE.MeshStandardMaterial({ color: 0x6d1f18, roughness: 0.9 });
   const sn = new THREE.MeshStandardMaterial({ color: 0xe6ecf5, roughness: 0.95 });
@@ -1967,6 +2075,6 @@ function makeAssets() {
     [new THREE.BoxGeometry(0.12, 0.8, 0.12), [0, 0.4, 0], 0x6c7278]
   ]);
   A.railMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.6 });
-  A.shared = [...A.pines, A.cube, A.lamp, A.pool, A.rail, A.rock, A.pole, A.board, ...cg];
+  A.shared = [...A.pines, A.cube, A.lamp, A.pool, A.rail, A.rock, A.pole, A.board, A.seats, A.tyres, ...cg];
   return A;
 }

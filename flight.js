@@ -50,9 +50,12 @@ const FLIGHTS = [
 class FlightWorld {
   constructor(index, assets) {
     this.index = index;
-    this.def = FLIGHTS[index - STAGES.length];
+    this.def = WORLDS[index];
     this.theme = 'fly';
     this.fly = true;
+    this.edge = 3100; // you are put back on course this far from the middle
+    this.wide = 1;
+    this.mapReach = 2150;
     this.assets = assets;
     this.group = new THREE.Group();
     this.lakeY = 0;
@@ -346,11 +349,12 @@ class FlightWorld {
       s.fragmentShader = s.fragmentShader
         .replace(
           '#include <common>',
-          '#include <common>\nvarying vec3 vW;uniform sampler2D tNoise,tMirror;uniform float uTime,uMirrorOn,fNormal,fRough,fNoise;uniform mat4 uMirrorM;'
+          '#include <common>\nvarying vec3 vW;uniform sampler2D tNoise,tMirror;uniform float uTime,uMirrorOn,fNormal,fRough,fNoise;uniform mat4 uMirrorM;' +
+            RIPPLE_SHADER
         )
         .replace(
           '#include <map_fragment>',
-          `float far=length(cameraPosition-vW);vec2 rip=(texture2D(tNoise,vW.xz/61.+uTime*vec2(.012,.008)).gb+texture2D(tNoise,vW.zx/23.-uTime*vec2(.019,.013)).gb+texture2D(tNoise,vW.xz/190.-uTime*.004).gb-1.506)*(1.-.75*smoothstep(150.,1800.,far));diffuseColor.rgb*=.7+.7*texture2D(tNoise,vW.xz/310.).r*fNoise;`
+          `float far=length(cameraPosition-vW);vec2 rip=(texture2D(tNoise,vW.xz/61.+uTime*vec2(.012,.008)).gb+texture2D(tNoise,vW.zx/23.-uTime*vec2(.019,.013)).gb+texture2D(tNoise,vW.xz/190.-uTime*.004).gb-1.506)*(1.-.75*smoothstep(150.,1800.,far));vec3 rp=ripple(vW.xz);rip-=rp.xy*2.5;diffuseColor.rgb*=.7+.7*texture2D(tNoise,vW.xz/310.).r*fNoise;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.86,.9),rp.z*.6);`
         )
         .replace(
           '#include <roughnessmap_fragment>',
@@ -536,6 +540,3 @@ class FlightWorld {
     this.group.removeFromParent();
   }
 }
-
-// All ten worlds in one list. 0 to 6 are for driving, 7 to 9 are for flying.
-const WORLDS = [...STAGES, ...FLIGHTS];

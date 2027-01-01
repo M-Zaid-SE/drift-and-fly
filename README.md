@@ -1,6 +1,6 @@
 # Drift & Fly
 
-A racing and flying game for phones and computers. Pick a ride, pick a world, press Play.
+A racing game for phones and computers, on the road, on the water, under the water and in the air. Pick a ride, pick a world, press Play.
 
 **Play it:** https://m-zaid-se.github.io/drift-and-fly/
 
@@ -8,8 +8,11 @@ On a phone, open the link and choose **Add to Home Screen** to get an icon like 
 
 ## What's in it
 
-- **10 worlds:** snow, mud and city roads for cars, and sea cliffs, snow peaks and a red canyon for planes
-- **9 rides:** 5 cars and 4 planes. Six are free from the start; three are unlocked with coins
+- **14 worlds:** snow, mud and city roads, two F1 tracks, a coral bay and an icy sea, and three places to fly
+- **25 rides:** 5 cars, 4 motorcycles, 3 F1 cars, 3 boats, 3 submarines, 4 planes and 3 helicopters. Most are free from the start; the best ones are unlocked with coins
+- **6 weapons:** a small missile is free. Mines, a machine gun, a homing missile, a triple rocket and a mega missile cost coins. Hit rivals to make them spin, and take the orange boxes to reload
+- **Real water:** waves, wakes and ripples that spread out, and a whole world below the surface
+- **1 to 10 laps**, with lap times
 - **3 ways to play:** Race against rivals, Rush against the clock, or Free roam
 - **Boost:** fill it by drifting, jumping, passing close, flying low and collecting coins
 - **Reasons to come back:** stars, missions, a daily gift and a daily challenge
@@ -19,12 +22,15 @@ Coins are only earned by playing. There is nothing to buy with real money.
 
 ## Controls
 
-| | Phone | Keyboard, car | Keyboard, plane |
+| | Phone | Keyboard: car, motorcycle, F1, boat | Keyboard: plane, helicopter, submarine |
 |---|---|---|---|
 | Steer | Left thumb | Left/right or A/D | Arrows or WASD |
-| Drift | Drift button | Space | |
+| Fire | Fire button | F | F |
 | Boost | Boost button | Shift | Space |
-| Brake or slow | Brake / Slow button | Down or S | Shift |
+| Drift | Drift button | Space | |
+| Brake, slow or hover | Brake button | Down or S | Shift |
+
+On a phone you can play upright or sideways. Tap **Sideways** on the start screen to fill the whole screen.
 
 C changes the camera, R puts you back on course, Esc pauses. Gamepads work too.
 
@@ -44,16 +50,22 @@ Then open `http://localhost:8000`. There is no build step.
 | `progress.js` | Game name, coins, unlocks, missions, daily gift and challenge |
 | `world.js` | Driving worlds: roads, hills, lakes, trees, city and sky |
 | `flight.js` | Flying worlds: land, sea, rings and cloud puffs |
+| `raceway.js` | The F1 tracks: kerbs, tyre walls, grandstands and start lights |
 | `vehicles.js` | Cars and planes |
+| `rides.js` | Motorcycles, F1 cars, boats, submarines, helicopters, and the list of all rides |
+| `water.js` | The water worlds: waves, sea floor, corals and icebergs |
 | `extras.js` | Coins, jump ramps, speed pads, Rush gates and music |
 | `net.js` | The connection to friends |
 | `graphics.js` | Settings, light, reflections and the final picture |
 | `effects.js` | Tyre marks, smoke, snow, rain and wing trails |
-| `physics.js` | How cars and planes move, rivals, traffic and crashes |
-| `camera.js` | The camera, and drawing the cars and planes |
-| `sound.js` | Engine, wind and crash sounds |
+| `ripples.js` | Ripples and wakes on the water |
+| `physics.js` | How cars, motorcycles, boats and planes move, rivals, traffic and crashes |
+| `moves.js` | How submarines and helicopters move |
+| `camera.js` | The camera, and drawing the rides |
+| `sound.js` | Engines, turbo, rotors, explosions and other sounds |
 | `hud.js` | What you see on the screen during a race |
-| `scoring.js` | Combos, boost and Rush mode |
+| `scoring.js` | Combos, boost, laps and Rush mode |
+| `weapons.js` | Missiles, mines, damage and item boxes |
 | `game.js` | Loads worlds, runs races, and the game loop |
 | `controls.js` | Keyboard, touch and gamepad |
 | `friends.js` | Racing with friends |
